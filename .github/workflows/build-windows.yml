@@ -26,21 +26,10 @@ jobs:
           npm install
           npx tauri-plugin-libmpv-api setup-lib
 
-      - name: Preuzmi libmpv-2.dll (direktan link)
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path "mpv_temp"
-          New-Item -ItemType Directory -Force -Path "portable_release"
-          $url = "https://github.com"
-          Invoke-WebRequest -Uri $url -OutFile "mpv_temp/mpv-dev.7z"
-          7z x "mpv_temp/mpv-dev.7z" -o"mpv_temp" -y
-          $dll = Get-ChildItem -Path "mpv_temp" -Filter "libmpv-2.dll" -Recurse | Select-Object -First 1
-          Copy-Item $dll.FullName -Destination "portable_release/"
-
       - name: Kompajliraj Tauri aplikaciju
         run: npm run tauri build -- --no-bundle
 
-      - name: Zapakiraj prijenosni ZIP (EXE + DLL-ovi)
+      - name: Zapakiraj prijenosni ZIP (EXE + wrapper DLL)
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path "portable_release"
