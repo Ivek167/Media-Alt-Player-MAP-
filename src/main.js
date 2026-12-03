@@ -10,6 +10,7 @@ let currentState = {};
 let currentFilePath = '';
 let isDvdActive = false;
 let playlist = [];
+let mpvReady = false;
 
 const TRANSLATIONS = {
   en: {
@@ -419,6 +420,7 @@ const TRANSLATIONS = {
     msg_saved: 'Технічну інформацію успішно збережено у файл .txt!'
   }
 };
+
 let currentLang = localStorage.getItem('player_lang') || 'en';
 let currentTheme = localStorage.getItem('player_theme') || 'system';
 
@@ -429,22 +431,24 @@ function t(key) {
 function applyLanguage(lang) {
   currentLang = TRANSLATIONS[lang] ? lang : 'en';
   localStorage.setItem('player_lang', currentLang);
-  document.getElementById('select-lang').value = currentLang;
+  const langSel = document.getElementById('select-lang');
+  if (langSel) langSel.value = currentLang;
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (key === 'empty_prompt' && currentFilePath) return;
     el.textContent = t(key);
   });
-  document.getElementById('drop-text').textContent = t('drop_text');
+  const dropText = document.getElementById('drop-text');
+  if (dropText) dropText.textContent = t('drop_text');
 }
 
 function applyTheme(theme) {
   currentTheme = theme || 'system';
   localStorage.setItem('player_theme', currentTheme);
   document.body.setAttribute('data-theme', currentTheme);
-  document.getElementById('select-theme').value = currentTheme;
+  const themeSel = document.getElementById('select-theme');
+  if (themeSel) themeSel.value = currentTheme;
 }
-
 const VIDEO_EXTS = ['mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', 'vob', '3gp', 'ogv', 'divx', 'xvid', 'rmvb', 'asf', 'wtv'];
 const AUDIO_EXTS = ['dsf', 'dff', 'flac', 'wav', 'mp3', 'aac', 'm4a', 'm4b', 'ogg', 'oga', 'opus', 'wma', 'alac', 'aiff', 'aif', 'ape', 'wv', 'mpc', 'ac3', 'dts', 'mka', 'tak', 'tta'];
 const IMAGE_EXTS = ['iso', 'cue', 'bin', 'nrg', 'img', 'mdf', 'mds', 'ccd', 'udi'];
@@ -464,6 +468,7 @@ function formatBitrate(bps) {
   if (bps >= 1000000) return `${(bps / 1000000).toFixed(2)} Mbps`;
   return `${Math.round(bps / 1000)} kbps`;
 }
+
 function updateTrackSelectors(tracks) {
   const trackList = tracks || [];
   const audioSel = document.getElementById('select-audio');
@@ -493,7 +498,6 @@ function updateTrackSelectors(tracks) {
     audioSel.innerHTML = `<option value="auto">${t('audio_default')}</option>`;
   }
 }
-
 function updateSpecsUI() {
   const s = currentState;
   const hasRealVideo = s['video-codec'] && !s['current-tracks/video/albumart'];
@@ -535,6 +539,7 @@ function updateSpecsUI() {
     audioFallback.classList.add('hidden');
   }
 }
+
 async function playTarget(targetUrl, displayName, badgeText, dvdMode = false) {
   currentFilePath = targetUrl;
   currentState = {};
@@ -545,6 +550,10 @@ async function playTarget(targetUrl, displayName, badgeText, dvdMode = false) {
   document.querySelectorAll('#playlist-items li').forEach((li) => {
     li.classList.toggle('active', li.dataset.path === targetUrl);
   });
+  if (!mpvReady) {
+    await message('libmpv nije inicijaliziran! Provjerite nalazi li se libmpv-2.dll u istoj mapi uz MediaAltPlayer.exe.', { title: 'Greška', kind: 'error' });
+    return;
+  }
   await command('loadfile', [targetUrl]);
   await setProperty('pause', false);
 }
@@ -558,7 +567,6 @@ async function playFile(filePath) {
     await playTarget(filePath, fullName, ext.toUpperCase() || 'FILE', false);
   }
 }
-
 async function loadFolder(folderPath) {
   const entries = await readDir(folderPath);
   const folderName = folderPath.split(/[\\/]/).pop();
@@ -598,7 +606,7 @@ async function loadFolder(folderPath) {
 
   document.getElementById('playlist-panel').classList.remove('hidden');
   document.getElementById('btn-playlist-toggle').classList.remove('hidden');
-  await playFile(playlist.at(0));
+  await playFile(playlist[0]);
 }
 
 async function saveInfoToTxt() {
@@ -663,145 +671,168 @@ async function saveInfoToTxt() {
     await message(t('msg_saved'), { title: 'Info', kind: 'info' });
   }
 }
-async function setupPlayer() {
-  applyTheme(currentTheme);
-  applyLanguage(currentLang);
+function bindUIEvents() {
+  document.getElementById('select-theme').addEventListener('change', (e) => applyTheme(e.target.value));
+  document.getElementById('select-lang').addEventListener('change', (e) => applyLanguage(e.target.value));
 
-  await init({
-    initialOptions: {
-      vo: 'gpu',
-      'keep-open': 'yes',
-      'audio-display': 'embedded-first'
+  document.getElementById('btn-open-file').addEventListener('click', async () => {
+    try {
+      const selected = await open({
+        multiple: false,
+        filters: [
+          { name: 'All Supported Media & Images', extensions: ALL_SUPPORTED_EXTS },
+          { name: 'Video Files', extensions: VIDEO_EXTS },
+          { name: 'Audio & Hi-Res DSD (incl. M4B)', extensions: AUDIO_EXTS },
+          { name: 'Disc Images (ISO, CUE, BIN, NRG...)', extensions: IMAGE_EXTS },
+          { name: 'All Files (*.*)', extensions: ['*'] }
+        ]
+      });
+      if (selected) await playFile(selected);
+    } catch (err) {
+      await message(`Greška kod otvaranja datoteke: ${err}`, { title: 'Greška', kind: 'error' });
     }
   });
 
-  const props = [
-    ['time-pos', 'double'], ['duration', 'double'], ['pause', 'flag'],
-    ['track-list', 'node'],
-    ['video-codec', 'string'], ['video-bitrate', 'int64'], ['width', 'int64'], ['height', 'int64'],
-    ['estimated-vf-fps', 'double'], ['container-fps', 'double'], ['current-tracks/video/albumart', 'flag'],
-    ['audio-codec-name', 'string'], ['audio-bitrate', 'int64'],
-    ['audio-params/samplerate', 'int64'], ['audio-params/channel-count', 'int64'], ['audio-params/hr-channels', 'string'],
-    ['media-title', 'string'], ['metadata/by-key/artist', 'string'], ['metadata/by-key/ARTIST', 'string'],
-    ['metadata/by-key/album', 'string'], ['metadata/by-key/ALBUM', 'string']
-  ];
-
-  await observeProperties(props, ({ name, data }) => {
-    currentState[name] = data;
-    if (name === 'track-list') updateTrackSelectors(data);
-    if (name === 'duration' && data > 0) {
-      duration = data;
-      document.getElementById('time-total').textContent = formatTime(data);
+  document.getElementById('btn-open-folder').addEventListener('click', async () => {
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (selected) await loadFolder(selected);
+    } catch (err) {
+      await message(`Greška kod otvaranja mape: ${err}`, { title: 'Greška', kind: 'error' });
     }
-    if (name === 'time-pos' && !isSeeking && duration > 0) {
-      document.getElementById('time-current').textContent = formatTime(data);
-      document.getElementById('seek-bar').value = (data / duration) * 100;
-    }
-    updateSpecsUI();
   });
 
-  await appWindow.onDragDropEvent(async (event) => {
-    const overlay = document.getElementById('drop-overlay');
-    if (event.payload.type === 'over') {
-      overlay.classList.remove('hidden');
-    } else if (event.payload.type === 'leave') {
-      overlay.classList.add('hidden');
-    } else if (event.payload.type === 'drop') {
-      overlay.classList.add('hidden');
-      const paths = event.payload.paths;
-      if (paths && paths.length > 0) {
-        const firstPath = paths.at(0);
-        const info = await stat(firstPath);
-        if (info.isDirectory) {
-          await loadFolder(firstPath);
-        } else if (/\.(srt|ass|ssa|vtt|sub)$/i.test(firstPath)) {
-          await command('sub-add', [firstPath, 'select']);
-        } else {
-          await playFile(firstPath);
-        }
+  document.getElementById('btn-load-sub').addEventListener('click', async () => {
+    const subFile = await open({
+      multiple: false,
+      filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt', 'sub'] }]
+    });
+    if (subFile && mpvReady) await command('sub-add', [subFile, 'select']);
+  });
+
+  document.getElementById('btn-dvd-menu').addEventListener('click', () => mpvReady && command('discnav', ['menu']));
+  document.getElementById('btn-save-info').addEventListener('click', saveInfoToTxt);
+  document.getElementById('select-audio').addEventListener('change', (e) => mpvReady && setProperty('aid', Number(e.target.value)));
+  document.getElementById('select-sub').addEventListener('change', (e) => {
+    if (!mpvReady) return;
+    const val = e.target.value;
+    setProperty('sid', val === 'no' ? 'no' : Number(val));
+  });
+  document.getElementById('btn-play').addEventListener('click', () => mpvReady && command('cycle', ['pause']));
+  document.getElementById('btn-stop').addEventListener('click', () => mpvReady && command('stop'));
+  document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
+  document.getElementById('btn-toggle-hud').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
+  document.getElementById('btn-playlist-toggle').addEventListener('click', () => document.getElementById('playlist-panel').classList.toggle('hidden'));
+  document.getElementById('btn-close-playlist').addEventListener('click', () => document.getElementById('playlist-panel').classList.add('hidden'));
+
+  document.getElementById('btn-fs').addEventListener('click', async () => {
+    const isFs = await appWindow.isFullscreen();
+    await appWindow.setFullscreen(!isFs);
+  });
+
+  const seekBar = document.getElementById('seek-bar');
+  seekBar.addEventListener('mousedown', () => { isSeeking = true; });
+  seekBar.addEventListener('mouseup', async () => {
+    if (duration > 0 && mpvReady) await setProperty('time-pos', (seekBar.value / 100) * duration);
+    isSeeking = false;
+  });
+  document.getElementById('vol-bar').addEventListener('input', (e) => mpvReady && setProperty('volume', Number(e.target.value)));
+
+  window.addEventListener('keydown', async (e) => {
+    if (e.code === 'Space') { e.preventDefault(); if (mpvReady) await command('cycle', ['pause']); }
+    if (e.key.toLowerCase() === 'f') {
+      const isFs = await appWindow.isFullscreen();
+      await appWindow.setFullscreen(!isFs);
+    }
+    if (e.key.toLowerCase() === 'i') document.getElementById('info-hud').classList.toggle('hidden');
+    if (mpvReady) {
+      if (isDvdActive) {
+        if (e.code === 'ArrowUp') await command('discnav', ['up']);
+        if (e.code === 'ArrowDown') await command('discnav', ['down']);
+        if (e.code === 'ArrowLeft') await command('discnav', ['left']);
+        if (e.code === 'ArrowRight') await command('discnav', ['right']);
+        if (e.code === 'Enter') await command('discnav', ['select']);
+      } else {
+        if (e.code === 'ArrowLeft') await command('seek', [-10]);
+        if (e.code === 'ArrowRight') await command('seek', [10]);
       }
     }
   });
+}
+async function setupPlayer() {
+  applyTheme(currentTheme);
+  applyLanguage(currentLang);
+  bindUIEvents();
 
-  await appWindow.onCloseRequested(async () => {
-    await destroy();
-  });
+  try {
+    await init({
+      initialOptions: {
+        vo: 'gpu',
+        'keep-open': 'yes',
+        'audio-display': 'embedded-first'
+      }
+    });
+    mpvReady = true;
+
+    const props = [
+      ['time-pos', 'double'], ['duration', 'double'], ['pause', 'flag'],
+      ['track-list', 'node'],
+      ['video-codec', 'string'], ['video-bitrate', 'int64'], ['width', 'int64'], ['height', 'int64'],
+      ['estimated-vf-fps', 'double'], ['container-fps', 'double'], ['current-tracks/video/albumart', 'flag'],
+      ['audio-codec-name', 'string'], ['audio-bitrate', 'int64'],
+      ['audio-params/samplerate', 'int64'], ['audio-params/channel-count', 'int64'], ['audio-params/hr-channels', 'string'],
+      ['media-title', 'string'], ['metadata/by-key/artist', 'string'], ['metadata/by-key/ARTIST', 'string'],
+      ['metadata/by-key/album', 'string'], ['metadata/by-key/ALBUM', 'string']
+    ];
+
+    await observeProperties(props, ({ name, data }) => {
+      currentState[name] = data;
+      if (name === 'track-list') updateTrackSelectors(data);
+      if (name === 'duration' && data > 0) {
+        duration = data;
+        document.getElementById('time-total').textContent = formatTime(data);
+      }
+      if (name === 'time-pos' && !isSeeking && duration > 0) {
+        document.getElementById('time-current').textContent = formatTime(data);
+        document.getElementById('seek-bar').value = (data / duration) * 100;
+      }
+      updateSpecsUI();
+    });
+  } catch (err) {
+    console.error('MPV Init Error:', err);
+    document.getElementById('file-name').textContent = `MPV Init Error: ${err}`;
+  }
+
+  try {
+    await appWindow.onDragDropEvent(async (event) => {
+      const overlay = document.getElementById('drop-overlay');
+      if (event.payload.type === 'over') {
+        overlay.classList.remove('hidden');
+      } else if (event.payload.type === 'leave') {
+        overlay.classList.add('hidden');
+      } else if (event.payload.type === 'drop') {
+        overlay.classList.add('hidden');
+        const paths = event.payload.paths;
+        if (paths && paths.length > 0) {
+          const firstPath = paths[0];
+          const info = await stat(firstPath);
+          if (info.isDirectory) {
+            await loadFolder(firstPath);
+          } else if (/\.(srt|ass|ssa|vtt|sub)$/i.test(firstPath)) {
+            if (mpvReady) await command('sub-add', [firstPath, 'select']);
+          } else {
+            await playFile(firstPath);
+          }
+        }
+      }
+    });
+
+    await appWindow.onCloseRequested(async () => {
+      if (mpvReady) await destroy();
+    });
+  } catch (err) {
+    console.error('Window Events Error:', err);
+  }
 }
 
-document.getElementById('select-theme').addEventListener('change', (e) => applyTheme(e.target.value));
-document.getElementById('select-lang').addEventListener('change', (e) => applyLanguage(e.target.value));
-
-document.getElementById('btn-open-file').addEventListener('click', async () => {
-  const selected = await open({
-    multiple: false,
-    filters: [
-      { name: 'All Supported Media & Images', extensions: ALL_SUPPORTED_EXTS },
-      { name: 'Video Files', extensions: VIDEO_EXTS },
-      { name: 'Audio & Hi-Res DSD (incl. M4B)', extensions: AUDIO_EXTS },
-      { name: 'Disc Images (ISO, CUE, BIN, NRG...)', extensions: IMAGE_EXTS },
-      { name: 'All Files (*.*)', extensions: ['*'] }
-    ]
-  });
-  if (selected) await playFile(selected);
-});
-
-document.getElementById('btn-open-folder').addEventListener('click', async () => {
-  const selected = await open({ directory: true, multiple: false });
-  if (selected) await loadFolder(selected);
-});
-
-document.getElementById('btn-load-sub').addEventListener('click', async () => {
-  const subFile = await open({
-    multiple: false,
-    filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt', 'sub'] }]
-  });
-  if (subFile) await command('sub-add', [subFile, 'select']);
-});
-
-document.getElementById('btn-dvd-menu').addEventListener('click', () => command('discnav', ['menu']));
-document.getElementById('btn-save-info').addEventListener('click', saveInfoToTxt);
-document.getElementById('select-audio').addEventListener('change', (e) => setProperty('aid', Number(e.target.value)));
-document.getElementById('select-sub').addEventListener('change', (e) => {
-  const val = e.target.value;
-  setProperty('sid', val === 'no' ? 'no' : Number(val));
-});
-document.getElementById('btn-play').addEventListener('click', () => command('cycle', ['pause']));
-document.getElementById('btn-stop').addEventListener('click', () => command('stop'));
-document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
-document.getElementById('btn-toggle-hud').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
-document.getElementById('btn-playlist-toggle').addEventListener('click', () => document.getElementById('playlist-panel').classList.toggle('hidden'));
-document.getElementById('btn-close-playlist').addEventListener('click', () => document.getElementById('playlist-panel').classList.add('hidden'));
-
-document.getElementById('btn-fs').addEventListener('click', async () => {
-  const isFs = await appWindow.isFullscreen();
-  await appWindow.setFullscreen(!isFs);
-});
-
-const seekBar = document.getElementById('seek-bar');
-seekBar.addEventListener('mousedown', () => { isSeeking = true; });
-seekBar.addEventListener('mouseup', async () => {
-  if (duration > 0) await setProperty('time-pos', (seekBar.value / 100) * duration);
-  isSeeking = false;
-});
-document.getElementById('vol-bar').addEventListener('input', (e) => setProperty('volume', Number(e.target.value)));
-
-window.addEventListener('keydown', async (e) => {
-  if (e.code === 'Space') { e.preventDefault(); await command('cycle', ['pause']); }
-  if (e.key.toLowerCase() === 'f') {
-    const isFs = await appWindow.isFullscreen();
-    await appWindow.setFullscreen(!isFs);
-  }
-  if (e.key.toLowerCase() === 'i') document.getElementById('info-hud').classList.toggle('hidden');
-  if (isDvdActive) {
-    if (e.code === 'ArrowUp') await command('discnav', ['up']);
-    if (e.code === 'ArrowDown') await command('discnav', ['down']);
-    if (e.code === 'ArrowLeft') await command('discnav', ['left']);
-    if (e.code === 'ArrowRight') await command('discnav', ['right']);
-    if (e.code === 'Enter') await command('discnav', ['select']);
-  } else {
-    if (e.code === 'ArrowLeft') await command('seek', [-10]);
-    if (e.code === 'ArrowRight') await command('seek', Array.of(10));
-  }
-});
-
-setupPlayer();
+document.addEventListener('DOMContentLoaded', setupPlayer);
