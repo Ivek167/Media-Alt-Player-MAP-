@@ -34,7 +34,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path "mpv_temp"
           $headers = @{ "Authorization" = "Bearer $env:GH_TOKEN"; "User-Agent" = "GitHub-Actions" }
           $releases = Invoke-RestMethod -Uri "https://github.com" -Headers $headers
-          $asset = $releases.assets | Where-Object { $_.name -like "mpv-dev-x86_64-*.7z" -and $_.name -notlike "*v3*" } | Select-Object -First 1
+          $asset = $releases.assets | Where-Object { $_.name -like "mpv-dev-x86_64-*.7z" -and $_.name -notlike "*v3*" -and $_.name -notlike "*lgpl*" } | Select-Object -First 1
           if (-not $asset) {
             throw "Nije pronađen mpv-dev paket u zadnjim izdanjima!"
           }
