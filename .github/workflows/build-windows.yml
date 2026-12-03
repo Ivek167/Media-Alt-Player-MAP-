@@ -1,0 +1,58 @@
+name: Build Portable Windows EXE
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Preuzmi kod
+        uses: actions/checkout@v4
+
+      - name: Postavi Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Postavi Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Instaliraj ovisnosti i postavi wrapper
+        run: |
+          npm install
+          npx tauri-plugin-libmpv-api setup-lib
+
+      - name: Preuzmi libmpv-2.dll za Windows (x86_64)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "mpv_temp"
+          $release = Invoke-RestMethod -Uri "https://github.com"
+          $asset = $release.assets | Where-Object { $_.name -match "^mpv-dev-x86_64-.*\.7z$" -and $_.name -notmatch "v3" } | Select-Object -First 1
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "mpv_temp/mpv-dev.7z"
+          7z x "mpv_temp/mpv-dev.7z" -o"mpv_temp" -y
+          $dll = Get-ChildItem -Path "mpv_temp" -Filter "libmpv-2.dll" -Recurse | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path "portable_release"
+          Copy-Item $dll.FullName -Destination "portable_release/"
+
+      - name: Kompajliraj Tauri aplikaciju
+        run: npm run tauri build -- --no-bundle
+
+      - name: Zapakiraj prijenosni ZIP (EXE + DLL-ovi)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "portable_release"
+          Copy-Item "src-tauri/target/release/MediaAltPlayer.exe" -Destination "portable_release/"
+          if (Test-Path "src-tauri/lib/libmpv-wrapper.dll") {
+            Copy-Item "src-tauri/lib/libmpv-wrapper.dll" -Destination "portable_release/"
+          }
+          Compress-Archive -Path "portable_release/*" -DestinationPath "Media_Alt_Player_Portable.zip" -Force
+
+      - name: Objavi gotov ZIP za preuzimanje
+        uses: actions/upload-artifact@v4
+        with:
+          name: Media-Alt-Player-Portable-Windows
+          path: Media_Alt_Player_Portable.zip

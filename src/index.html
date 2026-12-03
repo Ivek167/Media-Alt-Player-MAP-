@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Media Alt Player - GUI for MPV Player</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-theme="system">
+
+  <!-- Drag & Drop Overlay -->
+  <div id="drop-overlay" class="drop-overlay hidden">
+    <div id="drop-text" class="drop-box">📥 Drop file, disc image or folder here</div>
+  </div>
+
+  <!-- Gornji HUD (Tehnički podaci) -->
+  <header id="info-hud" class="hud top-hud">
+    <div class="file-header">
+      <span id="file-ext" class="badge">MAP v1.0</span>
+      <span id="file-name" class="filename" data-i18n="empty_prompt">Media Alt Player — Drag file/folder here or click File / Folder</span>
+      <button id="btn-save-info" class="btn small" data-i18n="save_info">💾 Save Info (.txt)</button>
+      <button id="btn-toggle-hud" class="btn small">✖</button>
+    </div>
+
+    <div class="specs-grid">
+      <!-- Video kartica -->
+      <div id="video-specs" class="spec-box hidden">
+        <div class="spec-title" data-i18n="video_stream">🎬 VIDEO STREAM</div>
+        <div class="spec-row"><span data-i18n="codec">Codec:</span> <strong id="v-codec">-</strong></div>
+        <div class="spec-row"><span data-i18n="resolution">Resolution:</span> <strong id="v-res">-</strong></div>
+        <div class="spec-row"><span>FPS:</span> <strong id="v-fps">-</strong></div>
+        <div class="spec-row"><span data-i18n="bitrate">Bitrate:</span> <strong id="v-bitrate">-</strong></div>
+      </div>
+
+      <!-- Audio kartica -->
+      <div id="audio-specs" class="spec-box hidden">
+        <div class="spec-title" data-i18n="audio_stream">🎵 AUDIO STREAM</div>
+        <div class="spec-row"><span data-i18n="codec">Codec:</span> <strong id="a-codec">-</strong></div>
+        <div class="spec-row"><span data-i18n="samplerate">Sample Rate:</span> <strong id="a-rate">-</strong></div>
+        <div class="spec-row"><span data-i18n="bitrate">Bitrate:</span> <strong id="a-bitrate">-</strong></div>
+        <div class="spec-row"><span data-i18n="channels">Channels:</span> <strong id="a-channels">-</strong></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Bočna playlista za mape -->
+  <aside id="playlist-panel" class="playlist-panel hidden">
+    <div class="playlist-header">
+      <span data-i18n="playlist_title">📑 Playlist</span>
+      <button id="btn-close-playlist" class="btn small">✖</button>
+    </div>
+    <ul id="playlist-items"></ul>
+  </aside>
+  <!-- Središnji prikaz za čisti audio (DSD, FLAC, MP3 bez omota) -->
+  <main id="audio-cover-fallback" class="audio-card hidden">
+    <div class="music-icon">🎵</div>
+    <h2 id="tag-title" data-i18n="unknown_title">Unknown Title</h2>
+    <p id="tag-artist" data-i18n="unknown_artist">Unknown Artist</p>
+    <span id="tag-album" class="album-label"></span>
+  </main>
+
+  <!-- Donja kontrolna traka -->
+  <footer class="hud bottom-hud">
+    <div class="seek-row">
+      <span id="time-current">00:00</span>
+      <input type="range" id="seek-bar" min="0" max="100" step="0.1" value="0" />
+      <span id="time-total">00:00</span>
+    </div>
+
+    <div class="buttons-row">
+      <div class="left-btns">
+        <button id="btn-open-file" class="btn primary" data-i18n="btn_file">📄 File</button>
+        <button id="btn-open-folder" class="btn" data-i18n="btn_folder">📁 Folder</button>
+        <button id="btn-play" class="btn">⏯</button>
+        <button id="btn-stop" class="btn">⏹</button>
+        <button id="btn-dvd-menu" class="btn hidden" data-i18n="btn_dvd_menu">💿 DVD Menu</button>
+        <button id="btn-playlist-toggle" class="btn hidden" data-i18n="btn_list">📑 List</button>
+        <button id="btn-info" class="btn" data-i18n="btn_info">ℹ Info</button>
+      </div>
+
+      <div class="track-btns">
+        <select id="select-audio" class="track-select">
+          <option value="auto">🔊 Audio: Default</option>
+        </select>
+        <select id="select-sub" class="track-select">
+          <option value="no">💬 Subtitles: Off</option>
+        </select>
+        <button id="btn-load-sub" class="btn" data-i18n="btn_add_sub">➕ Sub</button>
+      </div>
+
+      <div class="right-btns">
+        <select id="select-theme" class="track-select compact">
+          <option value="system" data-i18n="theme_system">🌓 System</option>
+          <option value="gray" data-i18n="theme_gray">⬜ Light Gray</option>
+          <option value="dark-blue" data-i18n="theme_darkblue">🟦 Dark Blue (VS)</option>
+          <option value="black" data-i18n="theme_black">⬛ Black (VS)</option>
+        </select>
+
+        <select id="select-lang" class="track-select compact">
+          <option value="en">🇬🇧 English</option>
+          <option value="hr">🇭🇷 Hrvatski</option>
+          <option value="sl">🇸🇮 Slovenščina</option>
+          <option value="cs">🇨🇿 Čeština</option>
+          <option value="sk">🇸🇰 Slovenčina</option>
+          <option value="pl">🇵🇱 Polski</option>
+          <option value="de">🇩🇪 Deutsch</option>
+          <option value="nl">🇳🇱 Nederlands</option>
+          <option value="fr">🇫🇷 Français</option>
+          <option value="it">🇮🇹 Italiano</option>
+          <option value="es">🇪🇸 Español</option>
+          <option value="ro">🇷🇴 Română</option>
+          <option value="bg">🇧🇬 Български</option>
+          <option value="uk">🇺🇦 Українська</option>
+        </select>
+
+        <span>🔊</span>
+        <input type="range" id="vol-bar" min="0" max="130" value="100" />
+        <button id="btn-fs" class="btn">⛶</button>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
