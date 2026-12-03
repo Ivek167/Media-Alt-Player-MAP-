@@ -26,27 +26,15 @@ jobs:
           npm install
           npx tauri-plugin-libmpv-api setup-lib
 
-      - name: Preuzmi libmpv-2.dll za Windows (x86_64)
+      - name: Preuzmi libmpv-2.dll (direktan link)
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           New-Item -ItemType Directory -Force -Path "mpv_temp"
-          $headers = @{ "Authorization" = "Bearer $env:GH_TOKEN"; "User-Agent" = "GitHub-Actions" }
-          $releases = Invoke-RestMethod -Uri "https://github.com" -Headers $headers
-          $asset = $null
-          foreach ($rel in $releases) {
-            $asset = $rel.assets | Where-Object { $_.name -match "^mpv-dev-x86_64-20.*\.7z$" } | Select-Object -First 1
-            if ($asset) { break }
-          }
-          if (-not $asset) {
-            throw "Nije pronađen mpv-dev paket u zadnjim izdanjima!"
-          }
-          Write-Host "Preuzimam: $($asset.browser_download_url)"
-          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "mpv_temp/mpv-dev.7z"
+          New-Item -ItemType Directory -Force -Path "portable_release"
+          $url = "https://github.com"
+          Invoke-WebRequest -Uri $url -OutFile "mpv_temp/mpv-dev.7z"
           7z x "mpv_temp/mpv-dev.7z" -o"mpv_temp" -y
           $dll = Get-ChildItem -Path "mpv_temp" -Filter "libmpv-2.dll" -Recurse | Select-Object -First 1
-          New-Item -ItemType Directory -Force -Path "portable_release"
           Copy-Item $dll.FullName -Destination "portable_release/"
 
       - name: Kompajliraj Tauri aplikaciju
