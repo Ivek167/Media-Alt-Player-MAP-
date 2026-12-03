@@ -28,10 +28,17 @@ jobs:
 
       - name: Preuzmi libmpv-2.dll za Windows (x86_64)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           New-Item -ItemType Directory -Force -Path "mpv_temp"
-          $release = Invoke-RestMethod -Uri "https://github.com"
-          $asset = $release.assets | Where-Object { $_.name -match "^mpv-dev-x86_64-.*\.7z$" -and $_.name -notmatch "v3" } | Select-Object -First 1
+          $headers = @{ "Authorization" = "Bearer $env:GH_TOKEN"; "User-Agent" = "GitHub-Actions" }
+          $releases = Invoke-RestMethod -Uri "https://github.com" -Headers $headers
+          $asset = $releases.assets | Where-Object { $_.name -like "mpv-dev-x86_64-*.7z" -and $_.name -notlike "*v3*" } | Select-Object -First 1
+          if (-not $asset) {
+            throw "Nije pronađen mpv-dev paket u zadnjim izdanjima!"
+          }
+          Write-Host "Preuzimam: $($asset.browser_download_url)"
           Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "mpv_temp/mpv-dev.7z"
           7z x "mpv_temp/mpv-dev.7z" -o"mpv_temp" -y
           $dll = Get-ChildItem -Path "mpv_temp" -Filter "libmpv-2.dll" -Recurse | Select-Object -First 1
