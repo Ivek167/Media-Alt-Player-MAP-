@@ -778,27 +778,42 @@ async function setupPlayer() {
   applyLanguage(currentLang);
   bindUIEvents();
 
+  const props = [
+    ['time-pos', 'double', 'none'],
+    ['duration', 'double', 'none'],
+    ['pause', 'flag'],
+    ['track-list', 'node', 'none'],
+    ['video-codec', 'string', 'none'],
+    ['video-bitrate', 'int64', 'none'],
+    ['width', 'int64', 'none'],
+    ['height', 'int64', 'none'],
+    ['estimated-vf-fps', 'double', 'none'],
+    ['container-fps', 'double', 'none'],
+    ['current-tracks/video/albumart', 'flag', 'none'],
+    ['audio-codec-name', 'string', 'none'],
+    ['audio-bitrate', 'int64', 'none'],
+    ['audio-params/samplerate', 'int64', 'none'],
+    ['audio-params/channel-count', 'int64', 'none'],
+    ['audio-params/hr-channels', 'string', 'none'],
+    ['media-title', 'string', 'none'],
+    ['metadata/by-key/artist', 'string', 'none'],
+    ['metadata/by-key/ARTIST', 'string', 'none'],
+    ['metadata/by-key/album', 'string', 'none'],
+    ['metadata/by-key/ALBUM', 'string', 'none']
+  ];
+
   try {
     await init({
       initialOptions: {
-        vo: 'gpu',
-        hwdec: 'auto',
+        'vo': 'gpu-next',
+        'hwdec': 'auto-safe',
         'keep-open': 'yes',
+        'force-window': 'yes',
         'audio-display': 'embedded-first'
-      }
+      },
+      observedProperties: props
     });
     mpvReady = true;
-
-    const props = [
-      ['time-pos', 'double'], ['duration', 'double'], ['pause', 'flag'],
-      ['track-list', 'node'],
-      ['video-codec', 'string'], ['video-bitrate', 'int64'], ['width', 'int64'], ['height', 'int64'],
-      ['estimated-vf-fps', 'double'], ['container-fps', 'double'], ['current-tracks/video/albumart', 'flag'],
-      ['audio-codec-name', 'string'], ['audio-bitrate', 'int64'],
-      ['audio-params/samplerate', 'int64'], ['audio-params/channel-count', 'int64'], ['audio-params/hr-channels', 'string'],
-      ['media-title', 'string'], ['metadata/by-key/artist', 'string'], ['metadata/by-key/ARTIST', 'string'],
-      ['metadata/by-key/album', 'string'], ['metadata/by-key/ALBUM', 'string']
-    ];
 
     await observeProperties(props, ({ name, data }) => {
       currentState[name] = data;
@@ -847,6 +862,7 @@ async function setupPlayer() {
 }
 
 document.addEventListener('DOMContentLoaded', setupPlayer);
+
 
 
 
