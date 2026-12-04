@@ -736,16 +736,20 @@ function bindUIEvents() {
     command('stop');
     document.body.classList.remove('playing-video');
   });
-    document.getElementById('btn-info').addEventListener('click', () => {
+      document.getElementById('btn-info').addEventListener('click', () => {
     const hud = document.getElementById('info-hud');
     hud.classList.toggle('hidden');
-    invoke('set_ui_overlay', { full: !hud.classList.contains('hidden') }).catch(() => {});
+    const isOpen = !hud.classList.contains('hidden');
+    document.body.classList.toggle('overlay-open', isOpen);
+    invoke('set_ui_overlay', { full: isOpen }).catch(() => {});
   });
   document.getElementById('btn-toggle-hud').addEventListener('click', () => {
     const hud = document.getElementById('info-hud');
-    hud.classList.toggle('hidden');
-    invoke('set_ui_overlay', { full: !hud.classList.contains('hidden') }).catch(() => {});
+    hud.classList.add('hidden');
+    document.body.classList.remove('overlay-open');
+    invoke('set_ui_overlay', { full: false }).catch(() => {});
   });
+
   document.getElementById('btn-playlist-toggle').addEventListener('click', () => {
     const pl = document.getElementById('playlist-panel');
     pl.classList.toggle('hidden');
