@@ -501,12 +501,15 @@ function updateTrackSelectors(tracks) {
     audioSel.innerHTML = `<option value="auto">${t('audio_default')}</option>`;
   }
 }
-
 function updateSpecsUI() {
   const s = currentState;
-  const hasRealVideo = s['video-codec'] && !s['current-tracks/video/albumart'];
-  document.body.classList.toggle('playing-video', Boolean(hasRealVideo));
+  const hasRealVideo = Boolean(s['video-codec'] && !s['current-tracks/video/albumart']);
+  document.body.classList.toggle('playing-video', hasRealVideo);
+  const isOverlayOpen = document.body.classList.contains('overlay-open');
+  invoke('set_ui_overlay', { full: !hasRealVideo || isOverlayOpen }).catch(() => {});
   const videoBox = document.getElementById('video-specs');
+
+
 
   if (hasRealVideo) {
     videoBox.classList.remove('hidden');
@@ -548,7 +551,7 @@ async function playTarget(targetUrl, displayName, badgeText, dvdMode = false) {
   currentFilePath = targetUrl;
   currentState = {};
   isDvdActive = dvdMode;
-  document.body.classList.add('playing-video');
+  
   document.getElementById('file-name').textContent = displayName;
   document.getElementById('file-ext').textContent = badgeText;
   document.getElementById('btn-dvd-menu').classList.toggle('hidden', !dvdMode);
