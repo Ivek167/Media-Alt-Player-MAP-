@@ -1,3 +1,4 @@
+import './styles.css';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { readDir, writeTextFile, stat } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
