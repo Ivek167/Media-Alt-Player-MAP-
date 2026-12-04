@@ -1,7 +1,7 @@
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { readDir, writeTextFile, stat } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { init, command, setProperty, observeProperties, destroy } from 'tauri-plugin-libmpv-api';
+import { init, command, setProperty, observeProperties } from 'tauri-plugin-libmpv-api';
 
 const appWindow = getCurrentWindow();
 let duration = 0;
@@ -245,6 +245,7 @@ const TRANSLATIONS = {
     msg_empty_folder: 'Geen ondersteunde mediabestanden gevonden in de geselecteerde map.',
     msg_saved: 'Technische gegevens succesvol opgeslagen als .txt!'
   },
+
   fr: {
     drop_text: '📥 Déposez un fichier, une image disque ou un dossier ici',
     empty_prompt: 'Media Alt Player — Glissez un fichier/dossier ici ou cliquez Fichier / Dossier',
@@ -420,7 +421,6 @@ const TRANSLATIONS = {
     msg_saved: 'Технічну інформацію успішно збережено у файл .txt!'
   }
 };
-
 let currentLang = localStorage.getItem('player_lang') || 'en';
 let currentTheme = localStorage.getItem('player_theme') || 'system';
 
@@ -449,6 +449,7 @@ function applyTheme(theme) {
   const themeSel = document.getElementById('select-theme');
   if (themeSel) themeSel.value = currentTheme;
 }
+
 const VIDEO_EXTS = ['mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', 'mpg', 'mpeg', 'm2ts', 'mts', 'ts', 'vob', '3gp', 'ogv', 'divx', 'xvid', 'rmvb', 'asf', 'wtv'];
 const AUDIO_EXTS = ['dsf', 'dff', 'flac', 'wav', 'mp3', 'aac', 'm4a', 'm4b', 'ogg', 'oga', 'opus', 'wma', 'alac', 'aiff', 'aif', 'ape', 'wv', 'mpc', 'ac3', 'dts', 'mka', 'tak', 'tta'];
 const IMAGE_EXTS = ['iso', 'cue', 'bin', 'nrg', 'img', 'mdf', 'mds', 'ccd', 'udi'];
@@ -468,7 +469,6 @@ function formatBitrate(bps) {
   if (bps >= 1000000) return `${(bps / 1000000).toFixed(2)} Mbps`;
   return `${Math.round(bps / 1000)} kbps`;
 }
-
 function updateTrackSelectors(tracks) {
   const trackList = tracks || [];
   const audioSel = document.getElementById('select-audio');
@@ -498,12 +498,12 @@ function updateTrackSelectors(tracks) {
     audioSel.innerHTML = `<option value="auto">${t('audio_default')}</option>`;
   }
 }
-function updateSpecsUI() {
-   const s = currentState;
-  const hasRealVideo = s['video-codec'] && !s['current-tracks/video/albumart'];
-  document.body.classList.toggle('playing-video', Boolean(hasRealVideo)); // <-- DODAJTE SAMO OVU LINIJU
-  const videoBox = document.getElementById('video-specs');
 
+function updateSpecsUI() {
+  const s = currentState;
+  const hasRealVideo = s['video-codec'] && !s['current-tracks/video/albumart'];
+  document.body.classList.toggle('playing-video', Boolean(hasRealVideo));
+  const videoBox = document.getElementById('video-specs');
 
   if (hasRealVideo) {
     videoBox.classList.remove('hidden');
@@ -541,11 +541,11 @@ function updateSpecsUI() {
     audioFallback.classList.add('hidden');
   }
 }
-
 async function playTarget(targetUrl, displayName, badgeText, dvdMode = false) {
   currentFilePath = targetUrl;
   currentState = {};
   isDvdActive = dvdMode;
+  document.body.classList.add('playing-video');
   document.getElementById('file-name').textContent = displayName;
   document.getElementById('file-ext').textContent = badgeText;
   document.getElementById('btn-dvd-menu').classList.toggle('hidden', !dvdMode);
@@ -556,8 +556,13 @@ async function playTarget(targetUrl, displayName, badgeText, dvdMode = false) {
     await message('libmpv nije inicijaliziran! Provjerite nalazi li se libmpv-2.dll u istoj mapi uz MediaAltPlayer.exe.', { title: 'Greška', kind: 'error' });
     return;
   }
-  await command('loadfile', [targetUrl]);
-  await setProperty('pause', false);
+  try {
+    const cleanUrl = dvdMode ? targetUrl : targetUrl.replace(/\\/g, '/');
+    await command('loadfile', [cleanUrl, 'replace']);
+    await setProperty('pause', false);
+  } catch (err) {
+    await message(`Greška kod reprodukcije:\n${err}`, { title: 'MPV Greška', kind: 'error' });
+  }
 }
 
 async function playFile(filePath) {
@@ -569,6 +574,7 @@ async function playFile(filePath) {
     await playTarget(filePath, fullName, ext.toUpperCase() || 'FILE', false);
   }
 }
+
 async function loadFolder(folderPath) {
   const entries = await readDir(folderPath);
   const folderName = folderPath.split(/[\\/]/).pop();
@@ -673,6 +679,7 @@ async function saveInfoToTxt() {
     await message(t('msg_saved'), { title: 'Info', kind: 'info' });
   }
 }
+
 function bindUIEvents() {
   document.getElementById('select-theme').addEventListener('change', (e) => applyTheme(e.target.value));
   document.getElementById('select-lang').addEventListener('change', (e) => applyLanguage(e.target.value));
@@ -709,7 +716,7 @@ function bindUIEvents() {
       multiple: false,
       filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt', 'sub'] }]
     });
-    if (subFile && mpvReady) await command('sub-add', [subFile, 'select']);
+    if (subFile && mpvReady) await command('sub-add', [subFile.replace(/\\/g, '/'), 'select']);
   });
 
   document.getElementById('btn-dvd-menu').addEventListener('click', () => mpvReady && command('discnav', ['menu']));
@@ -721,7 +728,11 @@ function bindUIEvents() {
     setProperty('sid', val === 'no' ? 'no' : Number(val));
   });
   document.getElementById('btn-play').addEventListener('click', () => mpvReady && command('cycle', ['pause']));
-  document.getElementById('btn-stop').addEventListener('click', () => mpvReady && command('stop'));
+  document.getElementById('btn-stop').addEventListener('click', () => {
+    if (!mpvReady) return;
+    command('stop');
+    document.body.classList.remove('playing-video');
+  });
   document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
   document.getElementById('btn-toggle-hud').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
   document.getElementById('btn-playlist-toggle').addEventListener('click', () => document.getElementById('playlist-panel').classList.toggle('hidden'));
@@ -761,6 +772,7 @@ function bindUIEvents() {
     }
   });
 }
+
 async function setupPlayer() {
   applyTheme(currentTheme);
   applyLanguage(currentLang);
@@ -770,6 +782,7 @@ async function setupPlayer() {
     await init({
       initialOptions: {
         vo: 'gpu',
+        hwdec: 'auto',
         'keep-open': 'yes',
         'audio-display': 'embedded-first'
       }
@@ -821,23 +834,19 @@ async function setupPlayer() {
           if (info.isDirectory) {
             await loadFolder(firstPath);
           } else if (/\.(srt|ass|ssa|vtt|sub)$/i.test(firstPath)) {
-            if (mpvReady) await command('sub-add', [firstPath, 'select']);
+            if (mpvReady) await command('sub-add', [firstPath.replace(/\\/g, '/'), 'select']);
           } else {
             await playFile(firstPath);
           }
         }
       }
     });
-
-       await appWindow.onCloseRequested(() => {
-      if (mpvReady) {
-        destroy().catch(() => {});
-      }
-  });
   } catch (err) {
     console.error('Window Events Error:', err);
   }
-  }
+}
 
-  document.addEventListener('DOMContentLoaded', setupPlayer);
+document.addEventListener('DOMContentLoaded', setupPlayer);
+
+
 
