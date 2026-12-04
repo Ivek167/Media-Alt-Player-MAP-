@@ -499,9 +499,11 @@ function updateTrackSelectors(tracks) {
   }
 }
 function updateSpecsUI() {
-  const s = currentState;
+   const s = currentState;
   const hasRealVideo = s['video-codec'] && !s['current-tracks/video/albumart'];
+  document.body.classList.toggle('playing-video', Boolean(hasRealVideo)); // <-- DODAJTE SAMO OVU LINIJU
   const videoBox = document.getElementById('video-specs');
+
 
   if (hasRealVideo) {
     videoBox.classList.remove('hidden');
@@ -827,12 +829,15 @@ async function setupPlayer() {
       }
     });
 
-    await appWindow.onCloseRequested(async () => {
-      if (mpvReady) await destroy();
-    });
+       await appWindow.onCloseRequested(() => {
+      if (mpvReady) {
+        destroy().catch(() => {});
+      }
+  });
   } catch (err) {
     console.error('Window Events Error:', err);
   }
-}
+  }
 
-document.addEventListener('DOMContentLoaded', setupPlayer);
+  document.addEventListener('DOMContentLoaded', setupPlayer);
+
