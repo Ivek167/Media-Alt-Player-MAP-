@@ -1,3 +1,5 @@
+import { invoke } from '@tauri-apps/api/core';
+invoke('set_ui_overlay', { full: false }).catch(() => {});
 import './styles.css';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { readDir, writeTextFile, stat } from '@tauri-apps/plugin-fs';
@@ -734,10 +736,26 @@ function bindUIEvents() {
     command('stop');
     document.body.classList.remove('playing-video');
   });
-  document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
-  document.getElementById('btn-toggle-hud').addEventListener('click', () => document.getElementById('info-hud').classList.toggle('hidden'));
-  document.getElementById('btn-playlist-toggle').addEventListener('click', () => document.getElementById('playlist-panel').classList.toggle('hidden'));
-  document.getElementById('btn-close-playlist').addEventListener('click', () => document.getElementById('playlist-panel').classList.add('hidden'));
+    document.getElementById('btn-info').addEventListener('click', () => {
+    const hud = document.getElementById('info-hud');
+    hud.classList.toggle('hidden');
+    invoke('set_ui_overlay', { full: !hud.classList.contains('hidden') }).catch(() => {});
+  });
+  document.getElementById('btn-toggle-hud').addEventListener('click', () => {
+    const hud = document.getElementById('info-hud');
+    hud.classList.toggle('hidden');
+    invoke('set_ui_overlay', { full: !hud.classList.contains('hidden') }).catch(() => {});
+  });
+  document.getElementById('btn-playlist-toggle').addEventListener('click', () => {
+    const pl = document.getElementById('playlist-panel');
+    pl.classList.toggle('hidden');
+    invoke('set_ui_overlay', { full: !pl.classList.contains('hidden') }).catch(() => {});
+  });
+  document.getElementById('btn-close-playlist').addEventListener('click', () => {
+    document.getElementById('playlist-panel').classList.add('hidden');
+    invoke('set_ui_overlay', { full: false }).catch(() => {});
+  });
+
 
   document.getElementById('btn-fs').addEventListener('click', async () => {
     const isFs = await appWindow.isFullscreen();
@@ -778,10 +796,6 @@ async function setupPlayer() {
   applyTheme(currentTheme);
   applyLanguage(currentLang);
   bindUIEvents();
-
-  document.getElementById('btn-win-min').onclick = () => appWindow.minimize();
-  document.getElementById('btn-win-max').onclick = () => appWindow.toggleMaximize();
-  document.getElementById('btn-win-close').onclick = () => appWindow.close();
 
   
   const props = [
