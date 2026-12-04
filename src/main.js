@@ -777,6 +777,11 @@ async function setupPlayer() {
   applyTheme(currentTheme);
   applyLanguage(currentLang);
   bindUIEvents();
+
+  document.getElementById('btn-win-min').onclick = () => appWindow.minimize();
+  document.getElementById('btn-win-max').onclick = () => appWindow.toggleMaximize();
+  document.getElementById('btn-win-close').onclick = () => appWindow.close();
+
   
   const props = [
     ['time-pos', 'double', 'none'],
