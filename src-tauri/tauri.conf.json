@@ -15,11 +15,10 @@
       {
         "title": "Media Alt Player - GUI for MPV Player",
         "width": 1200,
-        "height": 700,
+        "height": 720,
         "resizable": true,
-        "transparent": true,
-        "decorations": false,
-        "shadow": false,
+        "transparent": false,
+        "decorations": true,
         "dragDropEnabled": true
       }
     ],
