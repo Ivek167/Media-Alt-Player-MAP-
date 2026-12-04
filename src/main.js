@@ -777,6 +777,7 @@ async function setupPlayer() {
   applyTheme(currentTheme);
   applyLanguage(currentLang);
   bindUIEvents();
+  await appWindow.setDecorations(true).catch(() => {});
 
   const props = [
     ['time-pos', 'double', 'none'],
