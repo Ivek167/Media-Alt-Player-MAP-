@@ -7,7 +7,7 @@ fn set_ui_overlay(app: tauri::AppHandle, full: bool) {
             let scale = win.scale_factor().unwrap_or(1.0);
             let w = phys_size.width as f64 / scale;
             let h = phys_size.height as f64 / scale;
-            let bar_h = 96.0;
+            let bar_h = 115.0;
             if full || h <= bar_h {
                 let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
                 let _ = wv.set_size(LogicalSize::new(w, h));
@@ -38,7 +38,7 @@ pub fn run() {
                         let w = phys_size.width as f64 / scale;
                         let h = phys_size.height as f64 / scale;
                         let cur_wv_h = wv_size.height as f64 / scale;
-                        let bar_h = 96.0;
+                        let bar_h = 115.0;
                         let is_full = cur_wv_h > bar_h + 20.0;
                         if is_full || h <= bar_h {
                             let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
