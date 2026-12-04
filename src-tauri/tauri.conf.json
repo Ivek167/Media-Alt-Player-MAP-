@@ -11,19 +11,18 @@
   },
   "app": {
     "withGlobalTauri": true,
-            "windows": [
+    "windows": [
       {
         "title": "Media Alt Player - GUI for MPV Player",
         "width": 1200,
         "height": 700,
         "resizable": true,
         "transparent": true,
-        "decorations": true,
+        "decorations": false,
+        "shadow": false,
         "dragDropEnabled": true
       }
     ],
-
-
     "security": {
       "csp": null
     }
