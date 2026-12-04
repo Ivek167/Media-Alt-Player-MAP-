@@ -284,3 +284,9 @@ body.playing-video {
 .track-select.compact { max-width: 130px; }
 
 #vol-bar { width: 75px; cursor: pointer; accent-color: var(--accent); }
+body.playing-video #player-wrapper,
+body.playing-video main,
+body.playing-video #video-area {
+  background: transparent !important;
+  background-color: transparent !important;
+}
