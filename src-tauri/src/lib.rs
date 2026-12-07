@@ -1,10 +1,8 @@
-use tauri::window::Color;
 use tauri::{LogicalPosition, LogicalSize, Manager};
 
 #[tauri::command]
 fn set_ui_overlay(app: tauri::AppHandle, full: bool) {
     if let (Some(win), Some(wv)) = (app.get_window("main"), app.get_webview("main")) {
-        let _ = wv.set_background_color(Some(Color(0, 0, 0, 0)));
         if let Ok(phys_size) = win.inner_size() {
             let scale = win.scale_factor().unwrap_or(1.0);
             let w = phys_size.width as f64 / scale;
@@ -27,12 +25,6 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_libmpv::init())
-        .setup(|app| {
-            if let Some(wv) = app.get_webview("main") {
-                let _ = wv.set_background_color(Some(Color(0, 0, 0, 0)));
-            }
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![set_ui_overlay])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { .. } => {
