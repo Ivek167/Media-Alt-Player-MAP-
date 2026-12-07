@@ -75,9 +75,7 @@ body.playing-video {
   background: transparent !important;
 }
 
-
 .hidden { display: none !important; }
-
 .drop-overlay {
   position: fixed;
   inset: 0;
@@ -172,9 +170,9 @@ body.playing-video {
 
 .playlist-panel {
   position: fixed;
-  top: 135px;
+  top: 175px;
   right: 10px;
-  bottom: 95px;
+  bottom: 120px;
   width: 280px;
   background: var(--bg-hud);
   border: 1px solid var(--border-color);
@@ -183,7 +181,6 @@ body.playing-video {
   flex-direction: column;
   z-index: 15;
 }
-
 .playlist-header {
   display: flex;
   justify-content: space-between;
@@ -201,6 +198,16 @@ body.playing-video {
   padding: 5px;
   overflow-y: auto;
   flex: 1;
+}
+
+#playlist-items li {
+  padding: 5px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #playlist-items li:hover { background: var(--bg-btn-hover); }
@@ -284,12 +291,14 @@ body.playing-video {
 .track-select.compact { max-width: 130px; }
 
 #vol-bar { width: 75px; cursor: pointer; accent-color: var(--accent); }
+
 body.playing-video #player-wrapper,
 body.playing-video main,
 body.playing-video #video-area {
   background: transparent !important;
   background-color: transparent !important;
 }
+
 body.overlay-open {
   background: var(--bg-select) !important;
 }
