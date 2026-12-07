@@ -248,7 +248,6 @@ const TRANSLATIONS = {
     msg_empty_folder: 'Geen ondersteunde mediabestanden gevonden in de geselecteerde map.',
     msg_saved: 'Technische gegevens succesvol opgeslagen als .txt!'
   },
-
   fr: {
     drop_text: '📥 Déposez un fichier, une image disque ou un dossier ici',
     empty_prompt: 'Media Alt Player — Glissez un fichier/dossier ici ou cliquez Fichier / Dossier',
@@ -501,6 +500,7 @@ function updateTrackSelectors(tracks) {
     audioSel.innerHTML = `<option value="auto">${t('audio_default')}</option>`;
   }
 }
+
 function updateSpecsUI() {
   const s = currentState;
   const hasRealVideo = Boolean(s['video-codec'] && !s['current-tracks/video/albumart']);
@@ -508,8 +508,6 @@ function updateSpecsUI() {
   const isOverlayOpen = document.body.classList.contains('overlay-open');
   invoke('set_ui_overlay', { full: !hasRealVideo || isOverlayOpen }).catch(() => {});
   const videoBox = document.getElementById('video-specs');
-
-
 
   if (hasRealVideo) {
     videoBox.classList.remove('hidden');
@@ -547,37 +545,40 @@ function updateSpecsUI() {
     audioFallback.classList.add('hidden');
   }
 }
-async function playTarget(targetUrl, displayName, badgeText, dvdMode = false) {
-  currentFilePath = targetUrl;
-  currentState = {};
-  isDvdActive = dvdMode;
-  
-  document.getElementById('file-name').textContent = displayName;
-  document.getElementById('file-ext').textContent = badgeText;
-  document.getElementById('btn-dvd-menu').classList.toggle('hidden', !dvdMode);
-  document.querySelectorAll('#playlist-items li').forEach((li) => {
-    li.classList.toggle('active', li.dataset.path === targetUrl);
-  });
+async function playTarget(targetUrl, displayName, badgeText, dvdMode = false, appendMode = false) {
+  if (!appendMode) {
+    currentFilePath = targetUrl;
+    currentState = {};
+    isDvdActive = dvdMode;
+    document.getElementById('file-name').textContent = displayName;
+    document.getElementById('file-ext').textContent = badgeText;
+    document.getElementById('btn-dvd-menu').classList.toggle('hidden', !dvdMode);
+    document.querySelectorAll('#playlist-items li').forEach((li) => {
+      li.classList.toggle('active', li.dataset.path === targetUrl);
+    });
+  }
   if (!mpvReady) {
     await message('libmpv nije inicijaliziran! Provjerite nalazi li se libmpv-2.dll u istoj mapi uz MediaAltPlayer.exe.', { title: 'Greška', kind: 'error' });
     return;
   }
   try {
     const cleanUrl = dvdMode ? targetUrl : targetUrl.replace(/\\/g, '/');
-    await command('loadfile', [cleanUrl, 'replace']);
-    await setProperty('pause', false);
+    await command('loadfile', [cleanUrl, appendMode ? 'append' : 'replace']);
+    if (!appendMode) {
+      await setProperty('pause', false);
+    }
   } catch (err) {
     await message(`Greška kod reprodukcije:\n${err}`, { title: 'MPV Greška', kind: 'error' });
   }
 }
 
-async function playFile(filePath) {
+async function playFile(filePath, appendMode = false) {
   const fullName = filePath.split(/[\\/]/).pop();
   const ext = fullName.includes('.') ? fullName.split('.').pop().toLowerCase() : '';
   if (ext === 'iso') {
-    await playTarget(`dvdnav:///${filePath.replace(/\\/g, '/')}`, fullName, 'ISO / DISC', true);
+    await playTarget(`dvdnav:///${filePath.replace(/\\/g, '/')}`, fullName, 'ISO / DISC', true, appendMode);
   } else {
-    await playTarget(filePath, fullName, ext.toUpperCase() || 'FILE', false);
+    await playTarget(filePath, fullName, ext.toUpperCase() || 'FILE', false, appendMode);
   }
 }
 
@@ -610,19 +611,21 @@ async function loadFolder(folderPath) {
   playlist = mediaFiles;
   const ul = document.getElementById('playlist-items');
   ul.innerHTML = '';
-  playlist.forEach((path) => {
+  playlist.forEach((path, idx) => {
     const li = document.createElement('li');
     li.textContent = path.split(/[\\/]/).pop();
     li.dataset.path = path;
-    li.addEventListener('click', () => playFile(path));
+    li.addEventListener('click', () => command('playlist-play-index', [idx]));
     ul.appendChild(li);
   });
 
   document.getElementById('playlist-panel').classList.remove('hidden');
   document.getElementById('btn-playlist-toggle').classList.remove('hidden');
-  await playFile(playlist[0]);
+  await playFile(playlist[0], false);
+  for (let i = 1; i < playlist.length; i++) {
+    await playFile(playlist[i], true);
+  }
 }
-
 async function saveInfoToTxt() {
   if (!currentFilePath) return;
   const s = currentState;
@@ -702,7 +705,10 @@ function bindUIEvents() {
           { name: 'All Files (*.*)', extensions: ['*'] }
         ]
       });
-      if (selected) await playFile(selected);
+      if (selected) {
+        playlist = [];
+        await playFile(selected, false);
+      }
     } catch (err) {
       await message(`Greška kod otvaranja datoteke: ${err}`, { title: 'Greška', kind: 'error' });
     }
@@ -716,7 +722,6 @@ function bindUIEvents() {
       await message(`Greška kod otvaranja mape: ${err}`, { title: 'Greška', kind: 'error' });
     }
   });
-
   document.getElementById('btn-load-sub').addEventListener('click', async () => {
     const subFile = await open({
       multiple: false,
@@ -739,7 +744,8 @@ function bindUIEvents() {
     command('stop');
     document.body.classList.remove('playing-video');
   });
-      document.getElementById('btn-info').addEventListener('click', () => {
+
+  document.getElementById('btn-info').addEventListener('click', () => {
     const hud = document.getElementById('info-hud');
     hud.classList.toggle('hidden');
     const isOpen = !hud.classList.contains('hidden');
@@ -762,7 +768,6 @@ function bindUIEvents() {
     document.getElementById('playlist-panel').classList.add('hidden');
     invoke('set_ui_overlay', { full: false }).catch(() => {});
   });
-
 
   document.getElementById('btn-fs').addEventListener('click', async () => {
     const isFs = await appWindow.isFullscreen();
@@ -804,11 +809,11 @@ async function setupPlayer() {
   applyLanguage(currentLang);
   bindUIEvents();
 
-  
   const props = [
     ['time-pos', 'double', 'none'],
     ['duration', 'double', 'none'],
     ['pause', 'flag'],
+    ['playlist-pos', 'int64', 'none'],
     ['track-list', 'node', 'none'],
     ['video-codec', 'string', 'none'],
     ['video-bitrate', 'int64', 'none'],
@@ -834,7 +839,7 @@ async function setupPlayer() {
       initialOptions: {
         'vo': 'gpu-next',
         'hwdec': 'auto-safe',
-        'keep-open': 'yes',
+        'keep-open': 'no',
         'force-window': 'yes',
         'audio-display': 'embedded-first'
       },
@@ -844,6 +849,17 @@ async function setupPlayer() {
 
     await observeProperties(props, ({ name, data }) => {
       currentState[name] = data;
+      if (name === 'playlist-pos' && data >= 0 && playlist[data]) {
+        const trackPath = playlist[data];
+        currentFilePath = trackPath;
+        const fullName = trackPath.split(/[\\/]/).pop();
+        const ext = fullName.includes('.') ? fullName.split('.').pop().toLowerCase() : '';
+        document.getElementById('file-name').textContent = fullName;
+        document.getElementById('file-ext').textContent = ext.toUpperCase() || 'FILE';
+        document.querySelectorAll('#playlist-items li').forEach((li, idx) => {
+          li.classList.toggle('active', idx === data);
+        });
+      }
       if (name === 'track-list') updateTrackSelectors(data);
       if (name === 'duration' && data > 0) {
         duration = data;
@@ -878,7 +894,8 @@ async function setupPlayer() {
           } else if (/\.(srt|ass|ssa|vtt|sub)$/i.test(firstPath)) {
             if (mpvReady) await command('sub-add', [firstPath.replace(/\\/g, '/'), 'select']);
           } else {
-            await playFile(firstPath);
+            playlist = [];
+            await playFile(firstPath, false);
           }
         }
       }
@@ -889,7 +906,3 @@ async function setupPlayer() {
 }
 
 document.addEventListener('DOMContentLoaded', setupPlayer);
-
-
-
-
