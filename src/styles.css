@@ -300,5 +300,6 @@ body.playing-video #video-area {
 }
 
 body.overlay-open {
-  background: var(--bg-select) !important;
+  background: transparent !important;
 }
+
