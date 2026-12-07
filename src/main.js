@@ -75,7 +75,7 @@ const TRANSLATIONS = {
     msg_saved: 'Tehnički podaci su uspješno spremljeni u .txt datoteku!'
   },
   sl: {
-    drop_text: '📥 Spustite datoteko, sliko diska ali mapo tukaj',
+    drop_text: '📥 Spustite datotekeko, sliko diska ali mapo tukaj',
     empty_prompt: 'Media Alt Player — Povlecite datoteko/mapo sem ali kliknite Datoteka / Mapa',
     save_info: '💾 Shrani Info (.txt)',
     video_stream: '🎬 VIDEO TOK',
@@ -501,12 +501,22 @@ function updateTrackSelectors(tracks) {
   }
 }
 
+function syncOverlayState() {
+  const hudOpen = !document.getElementById('info-hud').classList.contains('hidden');
+  const plOpen = !document.getElementById('playlist-panel').classList.contains('hidden');
+  const isOverlayOpen = hudOpen || plOpen;
+  const s = currentState;
+  const hasVisualOutput = Boolean(s['video-codec'] || s['current-tracks/video/albumart']);
+
+  document.body.classList.toggle('playing-video', hasVisualOutput);
+  document.body.classList.toggle('overlay-open', isOverlayOpen);
+  invoke('set_ui_overlay', { full: !hasVisualOutput || isOverlayOpen }).catch(() => {});
+}
+
 function updateSpecsUI() {
   const s = currentState;
   const hasRealVideo = Boolean(s['video-codec'] && !s['current-tracks/video/albumart']);
-  document.body.classList.toggle('playing-video', hasRealVideo);
-  const isOverlayOpen = document.body.classList.contains('overlay-open');
-  invoke('set_ui_overlay', { full: !hasRealVideo || isOverlayOpen }).catch(() => {});
+  syncOverlayState();
   const videoBox = document.getElementById('video-specs');
 
   if (hasRealVideo) {
@@ -621,6 +631,7 @@ async function loadFolder(folderPath) {
 
   document.getElementById('playlist-panel').classList.remove('hidden');
   document.getElementById('btn-playlist-toggle').classList.remove('hidden');
+  syncOverlayState();
   await playFile(playlist[0], false);
   for (let i = 1; i < playlist.length; i++) {
     await playFile(playlist[i], true);
@@ -743,30 +754,25 @@ function bindUIEvents() {
     if (!mpvReady) return;
     command('stop');
     document.body.classList.remove('playing-video');
+    invoke('set_ui_overlay', { full: false }).catch(() => {});
   });
 
   document.getElementById('btn-info').addEventListener('click', () => {
-    const hud = document.getElementById('info-hud');
-    hud.classList.toggle('hidden');
-    const isOpen = !hud.classList.contains('hidden');
-    document.body.classList.toggle('overlay-open', isOpen);
-    invoke('set_ui_overlay', { full: isOpen }).catch(() => {});
+    document.getElementById('info-hud').classList.toggle('hidden');
+    syncOverlayState();
   });
   document.getElementById('btn-toggle-hud').addEventListener('click', () => {
-    const hud = document.getElementById('info-hud');
-    hud.classList.add('hidden');
-    document.body.classList.remove('overlay-open');
-    invoke('set_ui_overlay', { full: false }).catch(() => {});
+    document.getElementById('info-hud').classList.add('hidden');
+    syncOverlayState();
   });
 
   document.getElementById('btn-playlist-toggle').addEventListener('click', () => {
-    const pl = document.getElementById('playlist-panel');
-    pl.classList.toggle('hidden');
-    invoke('set_ui_overlay', { full: !pl.classList.contains('hidden') }).catch(() => {});
+    document.getElementById('playlist-panel').classList.toggle('hidden');
+    syncOverlayState();
   });
   document.getElementById('btn-close-playlist').addEventListener('click', () => {
     document.getElementById('playlist-panel').classList.add('hidden');
-    invoke('set_ui_overlay', { full: false }).catch(() => {});
+    syncOverlayState();
   });
 
   document.getElementById('btn-fs').addEventListener('click', async () => {
@@ -788,7 +794,10 @@ function bindUIEvents() {
       const isFs = await appWindow.isFullscreen();
       await appWindow.setFullscreen(!isFs);
     }
-    if (e.key.toLowerCase() === 'i') document.getElementById('info-hud').classList.toggle('hidden');
+    if (e.key.toLowerCase() === 'i') {
+      document.getElementById('info-hud').classList.toggle('hidden');
+      syncOverlayState();
+    }
     if (mpvReady) {
       if (isDvdActive) {
         if (e.code === 'ArrowUp') await command('discnav', ['up']);
