@@ -52,7 +52,7 @@ const TRANSLATIONS = {
     msg_empty_folder: 'No supported media or disc files found in the selected folder.',
     msg_saved: 'Technical info successfully saved to .txt file!'
   },
-  hr: {
+hr: {
     drop_text: '📥 Ispusti datoteku, sliku diska ili mapu ovdje',
     empty_prompt: 'Media Alt Player — Povuci datoteku/mapu ovdje ili klikni Datoteka / Mapa',
     save_info: '💾 Spremi Info (.txt)',
@@ -110,7 +110,7 @@ const TRANSLATIONS = {
     msg_empty_folder: 'V izbrani mapi ni podprtih predstavnostnih datotek.',
     msg_saved: 'Tehnični podatki so bili uspešno shranjeni v .txt!'
   },
-  cs: {
+cs: {
     drop_text: '📥 Přetáhněte soubor, obraz disku nebo složku sem',
     empty_prompt: 'Media Alt Player — Přetáhněte soubor/složku sem nebo klikněte Soubor / Složka',
     save_info: '💾 Uložit Info (.txt)',
@@ -197,7 +197,7 @@ const TRANSLATIONS = {
     msg_empty_folder: 'Nie znaleziono obsługiwanych plików w wybranym folderze.',
     msg_saved: 'Informacje techniczne zostały zapisane do pliku .txt!'
   },
-  de: {
+de: {
     drop_text: '📥 Datei, Disc-Image oder Ordner hier ablegen',
     empty_prompt: 'Media Alt Player — Datei/Ordner hierher ziehen oder Datei / Ordner klicken',
     save_info: '💾 Info speichern (.txt)',
@@ -284,7 +284,7 @@ const TRANSLATIONS = {
     msg_empty_folder: 'Aucun fichier multimédia pris en charge trouvé dans ce dossier.',
     msg_saved: 'Informations techniques enregistrées dans le fichier .txt !'
   },
-  it: {
+it: {
     drop_text: '📥 Trascina qui un file, immagine disco o cartella',
     empty_prompt: 'Media Alt Player — Trascina qui file/cartella o clicca File / Cartella',
     save_info: '💾 Salva Info (.txt)',
@@ -511,11 +511,10 @@ function updateTrackSelectors(tracks) {
 
 function syncMultiLayout() {
   if (VIEW_MODE !== 'main') return;
-  const s = currentState;
-  playingVisual = Boolean(s['video-codec'] || s['current-tracks/video/albumart']);
+  playingVisual = Boolean(currentFilePath);
   const banner = document.getElementById('startup-banner');
   if (banner) {
-    banner.classList.toggle('hidden', Boolean(currentFilePath));
+    banner.classList.toggle('hidden', playingVisual);
   }
   invoke('update_layout', {
     playingVisual,
@@ -784,7 +783,7 @@ function bindUIEvents() {
       await message(`Greška kod otvaranja mape: ${err}`, { title: 'Greška', kind: 'error' });
     }
   });
-  document.getElementById('btn-load-sub')?.addEventListener('click', async () => {
+document.getElementById('btn-load-sub')?.addEventListener('click', async () => {
     const subFile = await open({
       multiple: false,
       filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt', 'sub'] }]
