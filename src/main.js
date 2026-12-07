@@ -1,14 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
-import { emit, listen } from '@tauri-apps/api/event';
+invoke('set_ui_overlay', { full: true }).catch(() => {});
 import './styles.css';
 import bannerUrl from './banner.png';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { readDir, writeTextFile, stat } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { init, command, setProperty, observeProperties } from 'tauri-plugin-libmpv-api';
-
-const VIEW_MODE = new URLSearchParams(window.location.search).get('view') || 'main';
-document.body.setAttribute('data-view', VIEW_MODE);
 
 const appWindow = getCurrentWindow();
 let duration = 0;
@@ -18,9 +15,6 @@ let currentFilePath = '';
 let isDvdActive = false;
 let playlist = [];
 let mpvReady = false;
-let infoOpen = false;
-let playlistOpen = false;
-let playingVisual = false;
 
 const TRANSLATIONS = {
   en: {
@@ -482,7 +476,6 @@ function updateTrackSelectors(tracks) {
   const trackList = tracks || [];
   const audioSel = document.getElementById('select-audio');
   const subSel = document.getElementById('select-sub');
-  if (!audioSel || !subSel) return;
   audioSel.innerHTML = '';
   subSel.innerHTML = `<option value="no">${t('sub_off')}</option>`;
 
@@ -509,81 +502,65 @@ function updateTrackSelectors(tracks) {
   }
 }
 
-function syncMultiLayout() {
-  if (VIEW_MODE !== 'main') return;
-  playingVisual = Boolean(currentFilePath);
+function syncOverlayState() {
+  const hudOpen = !document.getElementById('info-hud').classList.contains('hidden');
+  const plOpen = !document.getElementById('playlist-panel').classList.contains('hidden');
+  const isOverlayOpen = hudOpen || plOpen;
+  const s = currentState;
+  const hasVisualOutput = Boolean(s['video-codec'] || s['current-tracks/video/albumart']);
+  const isIdle = !currentFilePath;
+
   const banner = document.getElementById('startup-banner');
   if (banner) {
-    banner.classList.toggle('hidden', playingVisual);
+    banner.classList.toggle('hidden', !isIdle);
   }
-  invoke('update_layout', {
-    playingVisual,
-    infoOpen,
-    playlistOpen
-  }).catch(() => {});
-  emit('sync-info-data', {
-    state: currentState,
-    filePath: currentFilePath,
-    duration,
-    displayName: document.getElementById('file-name')?.textContent || '',
-    badgeText: document.getElementById('file-ext')?.textContent || 'READY'
-  }).catch(() => {});
+
+  document.body.classList.toggle('playing-video', hasVisualOutput && !isIdle);
+  document.body.classList.toggle('overlay-open', isOverlayOpen && !isIdle);
+  invoke('set_ui_overlay', { full: isIdle || !hasVisualOutput || isOverlayOpen }).catch(() => {});
 }
 
-function renderInfoPanel(s, displayName, badgeText) {
-  const nameEl = document.getElementById('file-name');
-  const extEl = document.getElementById('file-ext');
-  if (nameEl && displayName) nameEl.textContent = displayName;
-  if (extEl && badgeText) extEl.textContent = badgeText;
-
+function updateSpecsUI() {
+  const s = currentState;
   const hasRealVideo = Boolean(s['video-codec'] && !s['current-tracks/video/albumart']);
+  syncOverlayState();
   const videoBox = document.getElementById('video-specs');
-  if (videoBox) {
-    if (hasRealVideo) {
-      videoBox.classList.remove('hidden');
-      document.getElementById('v-codec').textContent = (s['video-codec'] || '-').toUpperCase();
-      document.getElementById('v-res').textContent = (s['width'] && s['height']) ? `${s['width']}x${s['height']}` : '-';
-      const fps = s['estimated-vf-fps'] || s['container-fps'];
-      document.getElementById('v-fps').textContent = fps ? `${Number(fps).toFixed(3)} fps` : '-';
-      document.getElementById('v-bitrate').textContent = formatBitrate(s['video-bitrate']);
-    } else {
-      videoBox.classList.add('hidden');
-    }
+
+  if (hasRealVideo) {
+    videoBox.classList.remove('hidden');
+    document.getElementById('v-codec').textContent = (s['video-codec'] || '-').toUpperCase();
+    document.getElementById('v-res').textContent = (s['width'] && s['height']) ? `${s['width']}x${s['height']}` : '-';
+    const fps = s['estimated-vf-fps'] || s['container-fps'];
+    document.getElementById('v-fps').textContent = fps ? `${Number(fps).toFixed(3)} fps` : '-';
+    document.getElementById('v-bitrate').textContent = formatBitrate(s['video-bitrate']);
+  } else {
+    videoBox.classList.add('hidden');
   }
 
   const audioBox = document.getElementById('audio-specs');
-  if (audioBox) {
-    if (s['audio-codec-name']) {
-      audioBox.classList.remove('hidden');
-      document.getElementById('a-codec').textContent = s['audio-codec-name'].toUpperCase();
-      const rate = s['audio-params/samplerate'];
-      document.getElementById('a-rate').textContent = rate ? `${rate} Hz (${(rate / 1000).toFixed(1)} kHz)` : '-';
-      document.getElementById('a-bitrate').textContent = formatBitrate(s['audio-bitrate']);
-      const chCount = s['audio-params/channel-count'];
-      const chLayout = s['audio-params/hr-channels'];
-      document.getElementById('a-channels').textContent = chCount ? `${chCount} ch (${chLayout || ''})` : '-';
-    } else {
-      audioBox.classList.add('hidden');
-    }
+  if (s['audio-codec-name']) {
+    audioBox.classList.remove('hidden');
+    document.getElementById('a-codec').textContent = s['audio-codec-name'].toUpperCase();
+    const rate = s['audio-params/samplerate'];
+    document.getElementById('a-rate').textContent = rate ? `${rate} Hz (${(rate / 1000).toFixed(1)} kHz)` : '-';
+    document.getElementById('a-bitrate').textContent = formatBitrate(s['audio-bitrate']);
+    const chCount = s['audio-params/channel-count'];
+    const chLayout = s['audio-params/hr-channels'];
+    document.getElementById('a-channels').textContent = chCount ? `${chCount} ch (${chLayout || ''})` : '-';
+  } else {
+    audioBox.classList.add('hidden');
   }
 
   const audioFallback = document.getElementById('audio-cover-fallback');
   const hasCoverArt = Boolean(s['current-tracks/video/albumart']);
-  if (audioFallback) {
-    if (!hasRealVideo && !hasCoverArt && s['audio-codec-name']) {
-      audioFallback.classList.remove('hidden');
-      document.getElementById('tag-title').textContent = s['media-title'] || document.getElementById('file-name').textContent;
-      document.getElementById('tag-artist').textContent = s['metadata/by-key/artist'] || s['metadata/by-key/ARTIST'] || t('unknown_artist');
-      document.getElementById('tag-album').textContent = s['metadata/by-key/album'] || s['metadata/by-key/ALBUM'] || '';
-    } else {
-      audioFallback.classList.add('hidden');
-    }
+  if (!hasRealVideo && !hasCoverArt && s['audio-codec-name']) {
+    audioFallback.classList.remove('hidden');
+    document.getElementById('tag-title').textContent = s['media-title'] || document.getElementById('file-name').textContent;
+    document.getElementById('tag-artist').textContent = s['metadata/by-key/artist'] || s['metadata/by-key/ARTIST'] || t('unknown_artist');
+    document.getElementById('tag-album').textContent = s['metadata/by-key/album'] || s['metadata/by-key/ALBUM'] || '';
+  } else {
+    audioFallback.classList.add('hidden');
   }
-}
-
-function updateSpecsUI() {
-  renderInfoPanel(currentState);
-  syncMultiLayout();
 }
 async function playTarget(targetUrl, displayName, badgeText, dvdMode = false, appendMode = false) {
   if (!appendMode) {
@@ -593,7 +570,10 @@ async function playTarget(targetUrl, displayName, badgeText, dvdMode = false, ap
     document.getElementById('file-name').textContent = displayName;
     document.getElementById('file-ext').textContent = badgeText;
     document.getElementById('btn-dvd-menu').classList.toggle('hidden', !dvdMode);
-    syncMultiLayout();
+    document.querySelectorAll('#playlist-items li').forEach((li) => {
+      li.classList.toggle('active', li.dataset.path === targetUrl);
+    });
+    syncOverlayState();
   }
   if (!mpvReady) {
     await message('libmpv nije inicijaliziran! Provjerite nalazi li se libmpv-2.dll u istoj mapi uz MediaAltPlayer.exe.', { title: 'Greška', kind: 'error' });
@@ -618,26 +598,6 @@ async function playFile(filePath, appendMode = false) {
   } else {
     await playTarget(filePath, fullName, ext.toUpperCase() || 'FILE', false, appendMode);
   }
-}
-
-function renderPlaylistItems(items, activeIdx = 0) {
-  const ul = document.getElementById('playlist-items');
-  if (!ul) return;
-  ul.innerHTML = '';
-  items.forEach((path, idx) => {
-    const li = document.createElement('li');
-    li.textContent = path.split(/[\\/]/).pop();
-    li.dataset.path = path;
-    if (idx === activeIdx) li.classList.add('active');
-    li.addEventListener('click', () => {
-      if (VIEW_MODE === 'main') {
-        command('playlist-play-index', [idx]);
-      } else {
-        emit('playlist-select-index', { index: idx });
-      }
-    });
-    ul.appendChild(li);
-  });
 }
 
 async function loadFolder(folderPath) {
@@ -667,11 +627,19 @@ async function loadFolder(folderPath) {
   }
 
   playlist = mediaFiles;
-  playlistOpen = true;
-  document.getElementById('btn-playlist-toggle').classList.remove('hidden');
-  emit('sync-playlist-data', { items: playlist, activeIdx: 0 }).catch(() => {});
-  syncMultiLayout();
+  const ul = document.getElementById('playlist-items');
+  ul.innerHTML = '';
+  playlist.forEach((path, idx) => {
+    const li = document.createElement('li');
+    li.textContent = path.split(/[\\/]/).pop();
+    li.dataset.path = path;
+    li.addEventListener('click', () => command('playlist-play-index', [idx]));
+    ul.appendChild(li);
+  });
 
+  document.getElementById('playlist-panel').classList.remove('hidden');
+  document.getElementById('btn-playlist-toggle').classList.remove('hidden');
+  syncOverlayState();
   await playFile(playlist[0], false);
   for (let i = 1; i < playlist.length; i++) {
     await playFile(playlist[i], true);
@@ -744,16 +712,10 @@ function bindUIEvents() {
   const bannerImg = document.getElementById('banner-img');
   if (bannerImg) bannerImg.src = bannerUrl;
 
-  document.getElementById('select-theme')?.addEventListener('change', (e) => {
-    applyTheme(e.target.value);
-    emit('sync-theme', { theme: e.target.value }).catch(() => {});
-  });
-  document.getElementById('select-lang')?.addEventListener('change', (e) => {
-    applyLanguage(e.target.value);
-    emit('sync-lang', { lang: e.target.value }).catch(() => {});
-  });
+  document.getElementById('select-theme').addEventListener('change', (e) => applyTheme(e.target.value));
+  document.getElementById('select-lang').addEventListener('change', (e) => applyLanguage(e.target.value));
 
-  document.getElementById('btn-open-file')?.addEventListener('click', async () => {
+  document.getElementById('btn-open-file').addEventListener('click', async () => {
     try {
       const selected = await open({
         multiple: false,
@@ -767,7 +729,8 @@ function bindUIEvents() {
       });
       if (selected) {
         playlist = [];
-        playlistOpen = false;
+        document.getElementById('playlist-panel').classList.add('hidden');
+        document.getElementById('btn-playlist-toggle').classList.add('hidden');
         await playFile(selected, false);
       }
     } catch (err) {
@@ -775,7 +738,7 @@ function bindUIEvents() {
     }
   });
 
-  document.getElementById('btn-open-folder')?.addEventListener('click', async () => {
+  document.getElementById('btn-open-folder').addEventListener('click', async () => {
     try {
       const selected = await open({ directory: true, multiple: false });
       if (selected) await loadFolder(selected);
@@ -783,7 +746,7 @@ function bindUIEvents() {
       await message(`Greška kod otvaranja mape: ${err}`, { title: 'Greška', kind: 'error' });
     }
   });
-document.getElementById('btn-load-sub')?.addEventListener('click', async () => {
+document.getElementById('btn-load-sub').addEventListener('click', async () => {
     const subFile = await open({
       multiple: false,
       filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt', 'sub'] }]
@@ -791,72 +754,66 @@ document.getElementById('btn-load-sub')?.addEventListener('click', async () => {
     if (subFile && mpvReady) await command('sub-add', [subFile.replace(/\\/g, '/'), 'select']);
   });
 
-  document.getElementById('btn-dvd-menu')?.addEventListener('click', () => mpvReady && command('discnav', ['menu']));
-  document.getElementById('btn-save-info')?.addEventListener('click', saveInfoToTxt);
-  document.getElementById('select-audio')?.addEventListener('change', (e) => mpvReady && setProperty('aid', Number(e.target.value)));
-  document.getElementById('select-sub')?.addEventListener('change', (e) => {
+  document.getElementById('btn-dvd-menu').addEventListener('click', () => mpvReady && command('discnav', ['menu']));
+  document.getElementById('btn-save-info').addEventListener('click', saveInfoToTxt);
+  document.getElementById('select-audio').addEventListener('change', (e) => mpvReady && setProperty('aid', Number(e.target.value)));
+  document.getElementById('select-sub').addEventListener('change', (e) => {
     if (!mpvReady) return;
     const val = e.target.value;
     setProperty('sid', val === 'no' ? 'no' : Number(val));
   });
-  document.getElementById('btn-play')?.addEventListener('click', () => mpvReady && command('cycle', ['pause']));
-  document.getElementById('btn-stop')?.addEventListener('click', () => {
+  document.getElementById('btn-play').addEventListener('click', () => mpvReady && command('cycle', ['pause']));
+  document.getElementById('btn-stop').addEventListener('click', () => {
     if (!mpvReady) return;
     command('stop');
     currentFilePath = '';
     currentState = {};
-    syncMultiLayout();
+    document.getElementById('info-hud').classList.add('hidden');
+    document.getElementById('playlist-panel').classList.add('hidden');
+    document.getElementById('audio-cover-fallback').classList.add('hidden');
+    syncOverlayState();
   });
 
-  document.getElementById('btn-info')?.addEventListener('click', () => {
-    infoOpen = !infoOpen;
-    syncMultiLayout();
+  document.getElementById('btn-info').addEventListener('click', () => {
+    document.getElementById('info-hud').classList.toggle('hidden');
+    syncOverlayState();
   });
-  document.getElementById('btn-toggle-hud')?.addEventListener('click', () => {
-    if (VIEW_MODE === 'main') {
-      infoOpen = false;
-      syncMultiLayout();
-    } else {
-      emit('close-info-panel').catch(() => {});
-    }
+  document.getElementById('btn-toggle-hud').addEventListener('click', () => {
+    document.getElementById('info-hud').classList.add('hidden');
+    syncOverlayState();
   });
 
-  document.getElementById('btn-playlist-toggle')?.addEventListener('click', () => {
-    playlistOpen = !playlistOpen;
-    syncMultiLayout();
+  document.getElementById('btn-playlist-toggle').addEventListener('click', () => {
+    document.getElementById('playlist-panel').classList.toggle('hidden');
+    syncOverlayState();
   });
-  document.getElementById('btn-close-playlist')?.addEventListener('click', () => {
-    if (VIEW_MODE === 'main') {
-      playlistOpen = false;
-      syncMultiLayout();
-    } else {
-      emit('close-playlist-panel').catch(() => {});
-    }
+  document.getElementById('btn-close-playlist').addEventListener('click', () => {
+    document.getElementById('playlist-panel').classList.add('hidden');
+    syncOverlayState();
   });
 
-  document.getElementById('btn-fs')?.addEventListener('click', async () => {
+  document.getElementById('btn-fs').addEventListener('click', async () => {
     const isFs = await appWindow.isFullscreen();
     await appWindow.setFullscreen(!isFs);
   });
 
   const seekBar = document.getElementById('seek-bar');
-  seekBar?.addEventListener('mousedown', () => { isSeeking = true; });
-  seekBar?.addEventListener('mouseup', async () => {
+  seekBar.addEventListener('mousedown', () => { isSeeking = true; });
+  seekBar.addEventListener('mouseup', async () => {
     if (duration > 0 && mpvReady) await setProperty('time-pos', (seekBar.value / 100) * duration);
     isSeeking = false;
   });
-  document.getElementById('vol-bar')?.addEventListener('input', (e) => mpvReady && setProperty('volume', Number(e.target.value)));
+  document.getElementById('vol-bar').addEventListener('input', (e) => mpvReady && setProperty('volume', Number(e.target.value)));
 
   window.addEventListener('keydown', async (e) => {
-    if (VIEW_MODE !== 'main') return;
     if (e.code === 'Space') { e.preventDefault(); if (mpvReady) await command('cycle', ['pause']); }
     if (e.key.toLowerCase() === 'f') {
       const isFs = await appWindow.isFullscreen();
       await appWindow.setFullscreen(!isFs);
     }
     if (e.key.toLowerCase() === 'i') {
-      infoOpen = !infoOpen;
-      syncMultiLayout();
+      document.getElementById('info-hud').classList.toggle('hidden');
+      syncOverlayState();
     }
     if (mpvReady) {
       if (isDvdActive) {
@@ -877,35 +834,7 @@ async function setupPlayer() {
   applyTheme(currentTheme);
   applyLanguage(currentLang);
   bindUIEvents();
-
-  await listen('sync-theme', (e) => applyTheme(e.payload.theme));
-  await listen('sync-lang', (e) => applyLanguage(e.payload.lang));
-
-  if (VIEW_MODE === 'info') {
-    await listen('sync-info-data', (e) => {
-      currentState = e.payload.state || {};
-      currentFilePath = e.payload.filePath || '';
-      duration = e.payload.duration || 0;
-      renderInfoPanel(currentState, e.payload.displayName, e.payload.badgeText);
-    });
-    return;
-  }
-
-  if (VIEW_MODE === 'playlist') {
-    await listen('sync-playlist-data', (e) => {
-      playlist = e.payload.items || [];
-      renderPlaylistItems(playlist, e.payload.activeIdx || 0);
-    });
-    return;
-  }
-
-  await listen('close-info-panel', () => { infoOpen = false; syncMultiLayout(); });
-  await listen('close-playlist-panel', () => { playlistOpen = false; syncMultiLayout(); });
-  await listen('playlist-select-index', (e) => {
-    if (mpvReady) command('playlist-play-index', [e.payload.index]);
-  });
-
-  syncMultiLayout();
+  syncOverlayState();
 
   const props = [
     ['time-pos', 'double', 'none'],
@@ -954,7 +883,9 @@ async function setupPlayer() {
         const ext = fullName.includes('.') ? fullName.split('.').pop().toLowerCase() : '';
         document.getElementById('file-name').textContent = fullName;
         document.getElementById('file-ext').textContent = ext.toUpperCase() || 'FILE';
-        emit('sync-playlist-data', { items: playlist, activeIdx: data }).catch(() => {});
+        document.querySelectorAll('#playlist-items li').forEach((li, idx) => {
+          li.classList.toggle('active', idx === data);
+        });
       }
       if (name === 'track-list') updateTrackSelectors(data);
       if (name === 'duration' && data > 0) {
@@ -991,7 +922,8 @@ async function setupPlayer() {
             if (mpvReady) await command('sub-add', [firstPath.replace(/\\/g, '/'), 'select']);
           } else {
             playlist = [];
-            playlistOpen = false;
+            document.getElementById('playlist-panel').classList.add('hidden');
+            document.getElementById('btn-playlist-toggle').classList.add('hidden');
             await playFile(firstPath, false);
           }
         }
