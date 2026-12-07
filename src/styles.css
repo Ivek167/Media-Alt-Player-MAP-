@@ -1,8 +1,8 @@
 :root,
 body[data-theme="gray"],
 body[data-theme="system"] {
-  --bg-hud: rgba(232, 235, 240, 0.92);
-  --bg-card: rgba(255, 255, 255, 0.75);
+  --bg-hud: rgba(232, 235, 240, 0.96);
+  --bg-card: rgba(255, 255, 255, 0.85);
   --bg-btn: rgba(0, 0, 0, 0.08);
   --bg-btn-hover: rgba(0, 0, 0, 0.16);
   --bg-select: #dfe3ea;
@@ -15,8 +15,8 @@ body[data-theme="system"] {
 
 @media (prefers-color-scheme: dark) {
   body[data-theme="system"] {
-    --bg-hud: rgba(24, 30, 44, 0.90);
-    --bg-card: rgba(15, 23, 42, 0.85);
+    --bg-hud: rgba(24, 30, 44, 0.96);
+    --bg-card: rgba(15, 23, 42, 0.90);
     --bg-btn: rgba(86, 156, 214, 0.14);
     --bg-btn-hover: rgba(86, 156, 214, 0.25);
     --bg-select: #1e293b;
@@ -29,8 +29,8 @@ body[data-theme="system"] {
 }
 
 body[data-theme="dark-blue"] {
-  --bg-hud: rgba(20, 27, 45, 0.92);
-  --bg-card: rgba(15, 23, 42, 0.88);
+  --bg-hud: rgba(20, 27, 45, 0.96);
+  --bg-card: rgba(15, 23, 42, 0.92);
   --bg-btn: rgba(86, 156, 214, 0.15);
   --bg-btn-hover: rgba(86, 156, 214, 0.28);
   --bg-select: #172033;
@@ -42,11 +42,11 @@ body[data-theme="dark-blue"] {
 }
 
 body[data-theme="black"] {
-  --bg-hud: rgba(0, 0, 0, 0.94);
-  --bg-card: rgba(8, 10, 14, 0.92);
+  --bg-hud: rgba(10, 12, 16, 0.98);
+  --bg-card: rgba(18, 22, 28, 0.95);
   --bg-btn: rgba(79, 193, 255, 0.14);
   --bg-btn-hover: rgba(79, 193, 255, 0.26);
-  --bg-select: #0a0d12;
+  --bg-select: #12151b;
   --border-color: rgba(79, 193, 255, 0.32);
   --text-main: #9cdcfe;
   --text-muted: #4fc1ff;
@@ -71,16 +71,33 @@ html, body {
   transition: background 0.2s ease;
 }
 
-body.playing-video {
-  background: transparent !important;
+.hidden { display: none !important; }
+.startup-banner {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 115px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  z-index: 2;
 }
 
-.hidden { display: none !important; }
+.startup-banner img {
+  max-width: 82%;
+  max-height: 75%;
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  object-fit: contain;
+}
+
 .drop-overlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 120, 212, 0.35);
-  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -103,14 +120,12 @@ body.playing-video {
   left: 0;
   right: 0;
   background: var(--bg-hud);
-  backdrop-filter: blur(10px);
   padding: 10px 16px;
   z-index: 10;
-  transition: background 0.2s ease, color 0.2s ease;
 }
 
-.top-hud { top: 0; border-bottom: 1px solid var(--border-color); }
-.bottom-hud { bottom: 0; border-top: 1px solid var(--border-color); }
+.top-hud { top: 0; bottom: 0; border-bottom: 1px solid var(--border-color); }
+.bottom-hud { bottom: 0; height: 115px; border-top: 1px solid var(--border-color); }
 
 .file-header {
   display: flex;
@@ -167,13 +182,9 @@ body.playing-video {
 }
 
 .spec-row strong { color: var(--text-main); }
-
 .playlist-panel {
   position: fixed;
-  top: 175px;
-  right: 10px;
-  bottom: 120px;
-  width: 280px;
+  inset: 0;
   background: var(--bg-hud);
   border: 1px solid var(--border-color);
   border-radius: 8px;
@@ -181,6 +192,7 @@ body.playing-video {
   flex-direction: column;
   z-index: 15;
 }
+
 .playlist-header {
   display: flex;
   justify-content: space-between;
@@ -219,7 +231,7 @@ body.playing-video {
 
 .audio-card {
   position: fixed;
-  top: 50%;
+  top: 45%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
@@ -292,14 +304,24 @@ body.playing-video {
 
 #vol-bar { width: 75px; cursor: pointer; accent-color: var(--accent); }
 
-body.playing-video #player-wrapper,
-body.playing-video main,
-body.playing-video #video-area {
-  background: transparent !important;
-  background-color: transparent !important;
+/* Prikaz po ulogama u Multi-WebView sustavu */
+body[data-view="main"] #info-hud,
+body[data-view="main"] #playlist-panel {
+  display: none !important;
 }
 
-body.overlay-open {
-  background: var(--bg-select) !important;
+body[data-view="info"] #controls-hud,
+body[data-view="info"] #playlist-panel,
+body[data-view="info"] #startup-banner,
+body[data-view="info"] #audio-cover-fallback,
+body[data-view="info"] #drop-overlay {
+  display: none !important;
 }
 
+body[data-view="playlist"] #controls-hud,
+body[data-view="playlist"] #info-hud,
+body[data-view="playlist"] #startup-banner,
+body[data-view="playlist"] #audio-cover-fallback,
+body[data-view="playlist"] #drop-overlay {
+  display: none !important;
+}
