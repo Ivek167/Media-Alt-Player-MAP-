@@ -26,6 +26,9 @@ jobs:
           npm install
           npx tauri-plugin-libmpv-api setup-lib
 
+      - name: Generiraj Tauri ikone
+        run: npx tauri icon icon.png
+
       - name: Kompajliraj Tauri aplikaciju
         run: npm run tauri build -- --no-bundle
 
