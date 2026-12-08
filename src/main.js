@@ -5,7 +5,7 @@ import bannerUrl from './banner.png';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
 import { readDir, writeTextFile, stat } from '@tauri-apps/plugin-fs';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { init, command, setProperty, observeProperties } from 'tauri-plugin-libmpv-api';
+import { init, command, setProperty, getProperty, observeProperties } from 'tauri-plugin-libmpv-api';
 
 const appWindow = getCurrentWindow();
 let duration = 0;
@@ -48,7 +48,7 @@ const TRANSLATIONS = {
     msg_empty_folder: 'No supported media or disc files found in the selected folder.',
     msg_saved: 'Technical info successfully saved to .txt file!'
   },
-hr: {
+  hr: {
     drop_text: '📥 Ispusti datoteku, sliku diska ili mapu ovdje',
     empty_prompt: 'Media Alt Player — Povuci datoteku/mapu ovdje ili klikni Datoteka / Mapa',
     save_info: '💾 Spremi Info (.txt)',
@@ -106,7 +106,7 @@ hr: {
     msg_empty_folder: 'V izbrani mapi ni podprtih predstavnostnih datotek.',
     msg_saved: 'Tehnični podatki so bili uspešno shranjeni v .txt!'
   },
-cs: {
+  cs: {
     drop_text: '📥 Přetáhněte soubor, obraz disku nebo složku sem',
     empty_prompt: 'Media Alt Player — Přetáhněte soubor/složku sem nebo klikněte Soubor / Složka',
     save_info: '💾 Uložit Info (.txt)',
@@ -193,7 +193,7 @@ cs: {
     msg_empty_folder: 'Nie znaleziono obsługiwanych plików w wybranym folderze.',
     msg_saved: 'Informacje techniczne zostały zapisane do pliku .txt!'
   },
-de: {
+  de: {
     drop_text: '📥 Datei, Disc-Image oder Ordner hier ablegen',
     empty_prompt: 'Media Alt Player — Datei/Ordner hierher ziehen oder Datei / Ordner klicken',
     save_info: '💾 Info speichern (.txt)',
@@ -280,7 +280,7 @@ de: {
     msg_empty_folder: 'Aucun fichier multimédia pris en charge trouvé dans ce dossier.',
     msg_saved: 'Informations techniques enregistrées dans le fichier .txt !'
   },
-it: {
+  it: {
     drop_text: '📥 Trascina qui un file, immagine disco o cartella',
     empty_prompt: 'Media Alt Player — Trascina qui file/cartella o clicca File / Cartella',
     save_info: '💾 Salva Info (.txt)',
@@ -338,6 +338,7 @@ it: {
     msg_empty_folder: 'No se encontraron archivos multimedia compatibles en la carpeta.',
     msg_saved: '¡Información técnica guardada correctamente en archivo .txt!'
   },
+
   ro: {
     drop_text: '📥 Trageți un fișier, imagine disc sau folder aici',
     empty_prompt: 'Media Alt Player — Trageți fișier/folder aici sau clic Fișier / Folder',
@@ -474,6 +475,7 @@ function formatBitrate(bps) {
   if (bps >= 1000000) return `${(bps / 1000000).toFixed(2)} Mbps`;
   return `${Math.round(bps / 1000)} kbps`;
 }
+
 async function fetchAlbumArt(filePath) {
   if (!filePath || filePath === lastCoverPath) return;
   lastCoverPath = filePath;
@@ -488,7 +490,6 @@ async function fetchAlbumArt(filePath) {
     extractedCoverUrl = null;
   }
 }
-
 function updateTrackSelectors(tracks) {
   const trackList = tracks || [];
   const audioSel = document.getElementById('select-audio');
@@ -535,6 +536,25 @@ function syncOverlayState() {
   document.body.classList.toggle('playing-video', hasVisualOutput && !isIdle);
   document.body.classList.toggle('overlay-open', isOverlayOpen && !isIdle);
   invoke('set_ui_overlay', { full: isIdle || !hasVisualOutput || isOverlayOpen }).catch(() => {});
+}
+
+async function refreshAudioParams() {
+  if (!mpvReady || !currentFilePath) return;
+  try {
+    const [rate, chCount, hrCh, bitrate] = await Promise.all([
+      getProperty('audio-params/samplerate', 'int64').catch(() => null),
+      getProperty('audio-params/channel-count', 'int64').catch(() => null),
+      getProperty('audio-params/hr-channels', 'string').catch(() => null),
+      getProperty('audio-bitrate', 'int64').catch(() => null)
+    ]);
+    if (rate) currentState['audio-params/samplerate'] = rate;
+    if (chCount) currentState['audio-params/channel-count'] = chCount;
+    if (hrCh) currentState['audio-params/hr-channels'] = hrCh;
+    if (bitrate) currentState['audio-bitrate'] = bitrate;
+    updateSpecsUI();
+  } catch (e) {
+    console.warn('Audio params refresh failed:', e);
+  }
 }
 
 function updateSpecsUI() {
@@ -588,6 +608,7 @@ function updateSpecsUI() {
     audioFallback.classList.add('hidden');
   }
 }
+
 async function playTarget(targetUrl, displayName, badgeText, dvdMode = false, appendMode = false) {
   if (!appendMode) {
     currentFilePath = targetUrl;
@@ -674,6 +695,7 @@ async function loadFolder(folderPath) {
     await playFile(playlist[i], true);
   }
 }
+
 async function saveInfoToTxt() {
   if (!currentFilePath) return;
   const s = currentState;
@@ -775,7 +797,8 @@ function bindUIEvents() {
       await message(`Greška kod otvaranja mape: ${err}`, { title: 'Greška', kind: 'error' });
     }
   });
-document.getElementById('btn-load-sub').addEventListener('click', async () => {
+
+  document.getElementById('btn-load-sub').addEventListener('click', async () => {
     const subFile = await open({
       multiple: false,
       filters: [{ name: 'Subtitles', extensions: ['srt', 'ass', 'ssa', 'vtt', 'sub'] }]
@@ -860,7 +883,6 @@ document.getElementById('btn-load-sub').addEventListener('click', async () => {
     }
   });
 }
-
 async function setupPlayer() {
   applyTheme(currentTheme);
   applyLanguage(currentLang);
@@ -907,9 +929,15 @@ async function setupPlayer() {
 
     await observeProperties(props, ({ name, data }) => {
       currentState[name] = data;
+
       if (name === 'playlist-pos' && data >= 0 && playlist[data]) {
         const trackPath = playlist[data];
         currentFilePath = trackPath;
+        delete currentState['audio-params/samplerate'];
+        delete currentState['audio-params/channel-count'];
+        delete currentState['audio-params/hr-channels'];
+        delete currentState['audio-bitrate'];
+
         const fullName = trackPath.split(/[\\/]/).pop();
         const ext = fullName.includes('.') ? fullName.split('.').pop().toLowerCase() : '';
         document.getElementById('file-name').textContent = fullName;
@@ -918,7 +946,13 @@ async function setupPlayer() {
           li.classList.toggle('active', idx === data);
         });
         fetchAlbumArt(trackPath);
+        setTimeout(refreshAudioParams, 250);
       }
+
+      if (name === 'audio-codec-name' && data) {
+        setTimeout(refreshAudioParams, 150);
+      }
+
       if (name === 'track-list') updateTrackSelectors(data);
       if (name === 'duration' && data > 0) {
         duration = data;
