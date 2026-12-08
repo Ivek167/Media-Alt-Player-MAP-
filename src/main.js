@@ -758,7 +758,6 @@ async function saveInfoToTxt() {
     await message(t('msg_saved'), { title: 'Info', kind: 'info' });
   }
 }
-
 function bindUIEvents() {
   const bannerImg = document.getElementById('banner-img');
   if (bannerImg) bannerImg.src = bannerUrl;
@@ -921,7 +920,10 @@ async function setupPlayer() {
         'hwdec': 'auto-safe',
         'keep-open': 'no',
         'force-window': 'yes',
-        'audio-display': 'embedded-first'
+        'audio-display': 'embedded-first',
+        'sub-auto': 'fuzzy',
+        'sid': 'auto',
+        'sub-codepage': 'auto'
       },
       observedProperties: props
     });
