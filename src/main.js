@@ -15,6 +15,8 @@ let currentFilePath = '';
 let isDvdActive = false;
 let playlist = [];
 let mpvReady = false;
+let extractedCoverUrl = null;
+let lastCoverPath = '';
 
 const TRANSLATIONS = {
   en: {
@@ -472,6 +474,21 @@ function formatBitrate(bps) {
   if (bps >= 1000000) return `${(bps / 1000000).toFixed(2)} Mbps`;
   return `${Math.round(bps / 1000)} kbps`;
 }
+async function fetchAlbumArt(filePath) {
+  if (!filePath || filePath === lastCoverPath) return;
+  lastCoverPath = filePath;
+  extractedCoverUrl = null;
+  try {
+    const dataUrl = await invoke('get_album_art', { path: filePath });
+    if (lastCoverPath === filePath && dataUrl) {
+      extractedCoverUrl = dataUrl;
+      updateSpecsUI();
+    }
+  } catch {
+    extractedCoverUrl = null;
+  }
+}
+
 function updateTrackSelectors(tracks) {
   const trackList = tracks || [];
   const audioSel = document.getElementById('select-audio');
@@ -552,9 +569,18 @@ function updateSpecsUI() {
   }
 
   const audioFallback = document.getElementById('audio-cover-fallback');
-  const hasCoverArt = Boolean(s['current-tracks/video/albumart']);
-  if (!hasRealVideo && !hasCoverArt && s['audio-codec-name']) {
+  const artImg = document.getElementById('album-art-img');
+  const iconFallback = document.getElementById('music-icon-fallback');
+  if (!hasRealVideo && s['audio-codec-name']) {
     audioFallback.classList.remove('hidden');
+    if (extractedCoverUrl) {
+      artImg.src = extractedCoverUrl;
+      artImg.classList.remove('hidden');
+      iconFallback.classList.add('hidden');
+    } else {
+      artImg.classList.add('hidden');
+      iconFallback.classList.remove('hidden');
+    }
     document.getElementById('tag-title').textContent = s['media-title'] || document.getElementById('file-name').textContent;
     document.getElementById('tag-artist').textContent = s['metadata/by-key/artist'] || s['metadata/by-key/ARTIST'] || t('unknown_artist');
     document.getElementById('tag-album').textContent = s['metadata/by-key/album'] || s['metadata/by-key/ALBUM'] || '';
@@ -573,6 +599,9 @@ async function playTarget(targetUrl, displayName, badgeText, dvdMode = false, ap
     document.querySelectorAll('#playlist-items li').forEach((li) => {
       li.classList.toggle('active', li.dataset.path === targetUrl);
     });
+    if (!dvdMode) {
+      fetchAlbumArt(targetUrl);
+    }
     syncOverlayState();
   }
   if (!mpvReady) {
@@ -768,6 +797,8 @@ document.getElementById('btn-load-sub').addEventListener('click', async () => {
     command('stop');
     currentFilePath = '';
     currentState = {};
+    extractedCoverUrl = null;
+    lastCoverPath = '';
     document.getElementById('info-hud').classList.add('hidden');
     document.getElementById('playlist-panel').classList.add('hidden');
     document.getElementById('audio-cover-fallback').classList.add('hidden');
@@ -886,6 +917,7 @@ async function setupPlayer() {
         document.querySelectorAll('#playlist-items li').forEach((li, idx) => {
           li.classList.toggle('active', idx === data);
         });
+        fetchAlbumArt(trackPath);
       }
       if (name === 'track-list') updateTrackSelectors(data);
       if (name === 'duration' && data > 0) {
