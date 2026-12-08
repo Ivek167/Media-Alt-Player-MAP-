@@ -338,3 +338,19 @@ body.playing-video #video-area {
 body.overlay-open {
   background: var(--bg-select) !important;
 }
+/* Automatsko skrivanje donje trake i kursora tijekom gledanja videa */
+body.playing-video.idle-ui {
+  cursor: none;
+}
+
+body.playing-video.idle-ui #controls-hud {
+  opacity: 0;
+  transform: translateY(100%);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+#controls-hud {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
