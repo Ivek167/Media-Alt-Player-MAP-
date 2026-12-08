@@ -914,19 +914,22 @@ async function setupPlayer() {
   ];
 
   try {
-    await init({
+        await init({
       initialOptions: {
-        'vo': 'gpu-next',
+        'vo': 'gpu',
         'hwdec': 'auto-safe',
         'keep-open': 'no',
         'force-window': 'yes',
         'audio-display': 'embedded-first',
         'sub-auto': 'fuzzy',
         'sid': 'auto',
+        'sub-visibility': 'yes',
+        'sub-font': 'Segoe UI',
         'sub-codepage': 'auto'
       },
       observedProperties: props
     });
+
     mpvReady = true;
 
     await observeProperties(props, ({ name, data }) => {
