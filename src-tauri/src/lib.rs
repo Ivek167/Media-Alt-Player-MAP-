@@ -19,14 +19,19 @@ fn get_album_art(path: String) -> Option<String> {
 }
 
 #[tauri::command]
-fn set_ui_overlay(app: tauri::AppHandle, full: bool) {
+fn set_ui_overlay(app: tauri::AppHandle, full: bool, hidden: Option<bool>) {
     if let (Some(win), Some(wv)) = (app.get_window("main"), app.get_webview("main")) {
         if let Ok(phys_size) = win.inner_size() {
             let scale = win.scale_factor().unwrap_or(1.0);
             let w = phys_size.width as f64 / scale;
             let h = phys_size.height as f64 / scale;
             let bar_h = 115.0;
-            if full || h <= bar_h {
+            let is_hidden = hidden.unwrap_or(false);
+
+            if is_hidden && !full {
+                let _ = wv.set_position(LogicalPosition::new(0.0, h));
+                let _ = wv.set_size(LogicalSize::new(w, 1.0));
+            } else if full || h <= bar_h {
                 let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
                 let _ = wv.set_size(LogicalSize::new(w, h));
             } else {
@@ -57,8 +62,11 @@ pub fn run() {
                         let h = phys_size.height as f64 / scale;
                         let cur_wv_h = wv_size.height as f64 / scale;
                         let bar_h = 115.0;
-                        let is_full = cur_wv_h > bar_h + 20.0;
-                        if is_full || h <= bar_h {
+
+                        if cur_wv_h <= 5.0 {
+                            let _ = wv.set_position(LogicalPosition::new(0.0, h));
+                            let _ = wv.set_size(LogicalSize::new(w, 1.0));
+                        } else if cur_wv_h > bar_h + 20.0 || h <= bar_h {
                             let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
                             let _ = wv.set_size(LogicalSize::new(w, h));
                         } else {
