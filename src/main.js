@@ -914,7 +914,7 @@ async function setupPlayer() {
   ];
 
   try {
-        await init({
+            await init({
       initialOptions: {
         'vo': 'gpu',
         'hwdec': 'auto-safe',
@@ -925,10 +925,15 @@ async function setupPlayer() {
         'sid': 'auto',
         'sub-visibility': 'yes',
         'sub-font': 'Segoe UI',
+        'sub-font-size': '44',
+        'sub-pos': '88',
+        'sub-fix-timing': 'yes',
+        'blend-subtitles': 'video',
         'sub-codepage': 'auto'
       },
       observedProperties: props
     });
+
 
     mpvReady = true;
 
@@ -958,16 +963,20 @@ async function setupPlayer() {
         setTimeout(refreshAudioParams, 150);
       }
 
-      if (name === 'track-list') updateTrackSelectors(data);
+            if (name === 'track-list') updateTrackSelectors(data);
       if (name === 'duration' && data > 0) {
         duration = data;
         document.getElementById('time-total').textContent = formatTime(data);
       }
-      if (name === 'time-pos' && !isSeeking && duration > 0) {
-        document.getElementById('time-current').textContent = formatTime(data);
-        document.getElementById('seek-bar').value = (data / duration) * 100;
+      if (name === 'time-pos') {
+        if (!isSeeking && duration > 0) {
+          document.getElementById('time-current').textContent = formatTime(data);
+          document.getElementById('seek-bar').value = (data / duration) * 100;
+        }
+        return;
       }
       updateSpecsUI();
+
     });
   } catch (err) {
     console.error('MPV Init Error:', err);
