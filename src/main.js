@@ -17,6 +17,19 @@ let playlist = [];
 let mpvReady = false;
 let extractedCoverUrl = null;
 let lastCoverPath = '';
+let idleTimer = null;
+
+function resetIdleTimer() {
+  document.body.classList.remove('idle-ui');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    const isVideo = document.body.classList.contains('playing-video');
+    const isOverlay = document.body.classList.contains('overlay-open');
+    if (isVideo && !isOverlay) {
+      document.body.classList.add('idle-ui');
+    }
+  }, 4000);
+}
 
 const TRANSLATIONS = {
   en: {
@@ -338,7 +351,6 @@ const TRANSLATIONS = {
     msg_empty_folder: 'No se encontraron archivos multimedia compatibles en la carpeta.',
     msg_saved: '¡Información técnica guardada correctamente en archivo .txt!'
   },
-
   ro: {
     drop_text: '📥 Trageți un fișier, imagine disc sau folder aici',
     empty_prompt: 'Media Alt Player — Trageți fișier/folder aici sau clic Fișier / Folder',
@@ -535,6 +547,11 @@ function syncOverlayState() {
 
   document.body.classList.toggle('playing-video', hasVisualOutput && !isIdle);
   document.body.classList.toggle('overlay-open', isOverlayOpen && !isIdle);
+  if (isOverlayOpen || isIdle || !hasVisualOutput) {
+    document.body.classList.remove('idle-ui');
+  } else {
+    resetIdleTimer();
+  }
   invoke('set_ui_overlay', { full: isIdle || !hasVisualOutput || isOverlayOpen }).catch(() => {});
 }
 
@@ -608,7 +625,6 @@ function updateSpecsUI() {
     audioFallback.classList.add('hidden');
   }
 }
-
 async function playTarget(targetUrl, displayName, badgeText, dvdMode = false, appendMode = false) {
   if (!appendMode) {
     currentFilePath = targetUrl;
@@ -819,8 +835,10 @@ function bindUIEvents() {
     command('stop');
     currentFilePath = '';
     currentState = {};
+    isDvdActive = false;
     extractedCoverUrl = null;
     lastCoverPath = '';
+    document.getElementById('btn-dvd-menu').classList.add('hidden');
     document.getElementById('info-hud').classList.add('hidden');
     document.getElementById('playlist-panel').classList.add('hidden');
     document.getElementById('audio-cover-fallback').classList.add('hidden');
@@ -858,7 +876,10 @@ function bindUIEvents() {
   });
   document.getElementById('vol-bar').addEventListener('input', (e) => mpvReady && setProperty('volume', Number(e.target.value)));
 
+  window.addEventListener('mousemove', resetIdleTimer);
+  window.addEventListener('mousedown', resetIdleTimer);
   window.addEventListener('keydown', async (e) => {
+    resetIdleTimer();
     if (e.code === 'Space') { e.preventDefault(); if (mpvReady) await command('cycle', ['pause']); }
     if (e.key.toLowerCase() === 'f') {
       const isFs = await appWindow.isFullscreen();
@@ -894,6 +915,7 @@ async function setupPlayer() {
     ['pause', 'flag'],
     ['playlist-pos', 'int64', 'none'],
     ['track-list', 'node', 'none'],
+    ['mouse-pos', 'node', 'none'],
     ['video-codec', 'string', 'none'],
     ['video-bitrate', 'int64', 'none'],
     ['width', 'int64', 'none'],
@@ -914,7 +936,7 @@ async function setupPlayer() {
   ];
 
   try {
-            await init({
+    await init({
       initialOptions: {
         'vo': 'gpu',
         'hwdec': 'auto-safe',
@@ -933,11 +955,14 @@ async function setupPlayer() {
       },
       observedProperties: props
     });
-
-
     mpvReady = true;
 
     await observeProperties(props, ({ name, data }) => {
+      if (name === 'mouse-pos') {
+        resetIdleTimer();
+        return;
+      }
+
       currentState[name] = data;
 
       if (name === 'playlist-pos' && data >= 0 && playlist[data]) {
@@ -963,7 +988,7 @@ async function setupPlayer() {
         setTimeout(refreshAudioParams, 150);
       }
 
-            if (name === 'track-list') updateTrackSelectors(data);
+      if (name === 'track-list') updateTrackSelectors(data);
       if (name === 'duration' && data > 0) {
         duration = data;
         document.getElementById('time-total').textContent = formatTime(data);
@@ -976,7 +1001,6 @@ async function setupPlayer() {
         return;
       }
       updateSpecsUI();
-
     });
   } catch (err) {
     console.error('MPV Init Error:', err);
