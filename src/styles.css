@@ -241,16 +241,30 @@ body.playing-video {
 
 .audio-card {
   position: fixed;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  top: 175px;
+  left: 20px;
+  right: 305px;
+  bottom: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   text-align: center;
   background: var(--bg-hud);
-  padding: 25px 40px;
+  padding: 16px 24px;
   border-radius: 12px;
   border: 1px solid var(--border-color);
   z-index: 5;
   pointer-events: none;
+}
+
+.album-art-img {
+  max-width: 240px;
+  max-height: 240px;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  margin-bottom: 12px;
+  object-fit: contain;
 }
 
 .music-icon { font-size: 42px; margin-bottom: 8px; }
