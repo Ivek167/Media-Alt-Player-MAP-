@@ -1,4 +1,22 @@
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use lofty::file::TaggedFileExt;
+use lofty::probe::Probe;
 use tauri::{LogicalPosition, LogicalSize, Manager};
+
+#[tauri::command]
+fn get_album_art(path: String) -> Option<String> {
+    let tagged_file = Probe::open(&path).ok()?.read().ok()?;
+    let tag = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag())?;
+    let picture = tag.pictures().first()?;
+    let mime = picture
+        .mime_type()
+        .map(|m| m.as_str())
+        .unwrap_or("image/jpeg");
+    let b64 = STANDARD.encode(picture.data());
+    Some(format!("data:{};base64,{}", mime, b64))
+}
 
 #[tauri::command]
 fn set_ui_overlay(app: tauri::AppHandle, full: bool) {
@@ -25,7 +43,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_libmpv::init())
-        .invoke_handler(tauri::generate_handler![set_ui_overlay])
+        .invoke_handler(tauri::generate_handler![set_ui_overlay, get_album_art])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { .. } => {
                 std::process::exit(0);
