@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-invoke('set_ui_overlay', { full: true }).catch(() => {});
+invoke('set_ui_overlay', { full: true, hidden: false }).catch(() => {});
 import './styles.css';
 import bannerUrl from './banner.png';
 import { open, save, message } from '@tauri-apps/plugin-dialog';
@@ -20,13 +20,18 @@ let lastCoverPath = '';
 let idleTimer = null;
 
 function resetIdleTimer() {
+  const wasIdle = document.body.classList.contains('idle-ui');
   document.body.classList.remove('idle-ui');
+  if (wasIdle) {
+    invoke('set_ui_overlay', { full: false, hidden: false }).catch(() => {});
+  }
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     const isVideo = document.body.classList.contains('playing-video');
     const isOverlay = document.body.classList.contains('overlay-open');
     if (isVideo && !isOverlay) {
       document.body.classList.add('idle-ui');
+      invoke('set_ui_overlay', { full: false, hidden: true }).catch(() => {});
     }
   }, 4000);
 }
@@ -551,14 +556,18 @@ function syncOverlayState() {
   document.body.classList.toggle('playing-video', isNowPlayingVideo);
   document.body.classList.toggle('overlay-open', isOverlayOpen && !isIdle);
 
+  const isFull = isIdle || !hasVisualOutput || isOverlayOpen;
   if (isOverlayOpen || !isNowPlayingVideo) {
     clearTimeout(idleTimer);
     document.body.classList.remove('idle-ui');
+    invoke('set_ui_overlay', { full: isFull, hidden: false }).catch(() => {});
   } else if (!wasPlayingVideo && isNowPlayingVideo) {
+    invoke('set_ui_overlay', { full: false, hidden: false }).catch(() => {});
     resetIdleTimer();
+  } else {
+    const isCurrentlyHidden = document.body.classList.contains('idle-ui');
+    invoke('set_ui_overlay', { full: isFull, hidden: isCurrentlyHidden }).catch(() => {});
   }
-
-  invoke('set_ui_overlay', { full: isIdle || !hasVisualOutput || isOverlayOpen }).catch(() => {});
 }
 
 async function refreshAudioParams() {
