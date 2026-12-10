@@ -970,7 +970,8 @@ async function setupPlayer() {
         'sub-codepage': 'auto'
       },
       observedProperties: props
-    });{
+    });
+  {
     
     mpvReady = true;
 
