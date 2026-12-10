@@ -950,14 +950,15 @@ async function setupPlayer() {
     ['metadata/by-key/ALBUM', 'string', 'none']
   ];
 
-  try {
-    await init({
+  try await init({
       initialOptions: {
         'vo': 'gpu',
         'hwdec': 'auto-safe',
         'keep-open': 'no',
         'force-window': 'yes',
         'audio-display': 'embedded-first',
+        'input-cursor': 'yes',
+        'input-vo-keyboard': 'yes',
         'sub-auto': 'fuzzy',
         'sid': 'auto',
         'sub-visibility': 'yes',
@@ -969,7 +970,8 @@ async function setupPlayer() {
         'sub-codepage': 'auto'
       },
       observedProperties: props
-    });
+    });{
+    
     mpvReady = true;
 
     await observeProperties(props, ({ name, data }) => {
