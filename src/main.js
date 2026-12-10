@@ -950,7 +950,8 @@ async function setupPlayer() {
     ['metadata/by-key/ALBUM', 'string', 'none']
   ];
 
-  try await init({
+    try {
+    await init({
       initialOptions: {
         'vo': 'gpu',
         'hwdec': 'auto-safe',
@@ -971,9 +972,9 @@ async function setupPlayer() {
       },
       observedProperties: props
     });
-  {
-    
+
     mpvReady = true;
+
 
     await observeProperties(props, ({ name, data }) => {
       if (name === 'mouse-pos') {
