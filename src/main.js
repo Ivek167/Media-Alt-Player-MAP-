@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 invoke('set_ui_overlay', { full: true, hidden: false }).catch(() => {});
 import './styles.css';
 import bannerUrl from './banner.png';
@@ -923,6 +924,9 @@ async function setupPlayer() {
   applyLanguage(currentLang);
   bindUIEvents();
   syncOverlayState();
+  await listen('mouse-moved', () => {
+    resetIdleTimer();
+  });
 
   const props = [
     ['time-pos', 'double', 'none'],
