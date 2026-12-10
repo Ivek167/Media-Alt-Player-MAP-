@@ -1,46 +1,9 @@
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use lofty::file::TaggedFileExt;
 use lofty::probe::Probe;
-use tauri::{LogicalPosition, LogicalSize, Manager};
+use tauri::{Emitter, LogicalPosition, LogicalSize, Manager}; // <-- DODAN Emitter
 
-#[tauri::command]
-fn get_album_art(path: String) -> Option<String> {
-    let tagged_file = Probe::open(&path).ok()?.read().ok()?;
-    let tag = tagged_file
-        .primary_tag()
-        .or_else(|| tagged_file.first_tag())?;
-    let picture = tag.pictures().first()?;
-    let mime = picture
-        .mime_type()
-        .map(|m| m.as_str())
-        .unwrap_or("image/jpeg");
-    let b64 = STANDARD.encode(picture.data());
-    Some(format!("data:{};base64,{}", mime, b64))
-}
-
-#[tauri::command]
-fn set_ui_overlay(app: tauri::AppHandle, full: bool, hidden: Option<bool>) {
-    if let (Some(win), Some(wv)) = (app.get_window("main"), app.get_webview("main")) {
-        if let Ok(phys_size) = win.inner_size() {
-            let scale = win.scale_factor().unwrap_or(1.0);
-            let w = phys_size.width as f64 / scale;
-            let h = phys_size.height as f64 / scale;
-            let bar_h = 115.0;
-            let is_hidden = hidden.unwrap_or(false);
-
-            if is_hidden && !full {
-                let _ = wv.set_position(LogicalPosition::new(0.0, h));
-                let _ = wv.set_size(LogicalSize::new(w, 1.0));
-            } else if full || h <= bar_h {
-                let _ = wv.set_position(LogicalPosition::new(0.0, 0.0));
-                let _ = wv.set_size(LogicalSize::new(w, h));
-            } else {
-                let _ = wv.set_position(LogicalPosition::new(0.0, h - bar_h));
-                let _ = wv.set_size(LogicalSize::new(w, bar_h));
-            }
-        }
-    }
-}
+// ... (get_album_art i set_ui_overlay ostaju isti) ...
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -52,6 +15,9 @@ pub fn run() {
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { .. } => {
                 std::process::exit(0);
+            }
+            tauri::WindowEvent::CursorMoved { .. } => {
+                let _ = window.app_handle().emit("mouse-moved", ());
             }
             tauri::WindowEvent::Resized(_) => {
                 let app = window.app_handle().clone();
